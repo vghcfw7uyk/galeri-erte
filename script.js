@@ -1288,7 +1288,7 @@ function initLoginPage() {
     const u = (userField?.value || '').trim();
     const p = passField?.value || '';
 
-    if (u === 'admin' && p === 'rt07rw03') {
+    if (u === 'admin' && p === 'garuda07') {
       setLoggedIn(true);
       window.location.href = 'admin.html';
     } else if (errBox) {
