@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GALERI ERTE RT 07 RW 03 — Beranda</title>
+    <meta name="description" content="Website Resmi Informasi Lingkungan RT 07 RW 03: Struktur Organisasi, Laporan Keuangan Jimpitan, Galeri Kegiatan Warga, dan Informasi CCTV." />
+    <meta property="og:title" content="GALERI ERTE RT 07 RW 03" />
+    <meta property="og:description" content="Website Resmi Informasi Lingkungan RT 07 RW 03: Struktur Organisasi, Laporan Keuangan Jimpitan, Galeri Kegiatan Warga, dan Informasi CCTV." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body data-page="home" class="home-body">
+    <!-- Header Beranda sesuai desain referensi -->
+    <header class="home-header">
+      <div class="container home-header-inner">
+        <div class="home-garuda-emblem" title="Garuda Pancasila" aria-hidden="true">
+          <img
+            src="/src/assets/images/garuda_pancasila.png"
+            alt="Lambang Garuda Pancasila"
+          />
+        </div>
+
+        <div class="home-header-copy">
+          <h1 class="home-header-title" id="homeHeaderTitle">Selamat Datang di Website</h1>
+          <div class="home-header-wordmark">
+            <img
+              src="/src/assets/images/erte07_wordmark.png"
+              alt="ERTE07 RW03 Guyub Rukun"
+              width="960"
+              height="498"
+              class="home-header-wordmark-img"
+              decoding="async"
+            />
+          </div>
+        </div>
+
+        <a
+          href="login.html"
+          class="home-flag-admin-btn"
+          id="homeFlagAdminBtn"
+          data-nav-auth
+          aria-label="Masuk Login Admin"
+          title="Masuk Login Admin"
+        >
+          <span class="home-flag-box" aria-hidden="true">
+            <svg viewBox="0 0 64 46" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="flagWaveRed" x1="4" y1="12" x2="60" y2="20" gradientUnits="userSpaceOnUse">
+                  <stop offset="0" stop-color="#c8102e"/>
+                  <stop offset="0.35" stop-color="#ef1d1d"/>
+                  <stop offset="0.65" stop-color="#dc1414"/>
+                  <stop offset="1" stop-color="#b91c1c"/>
+                </linearGradient>
+                <linearGradient id="flagWaveWhite" x1="4" y1="28" x2="60" y2="36" gradientUnits="userSpaceOnUse">
+                  <stop offset="0" stop-color="#e2e8f0"/>
+                  <stop offset="0.38" stop-color="#ffffff"/>
+                  <stop offset="0.72" stop-color="#f1f5f9"/>
+                  <stop offset="1" stop-color="#cbd5e1"/>
+                </linearGradient>
+                <linearGradient id="flagFoldLight" x1="4" y1="4" x2="60" y2="42" gradientUnits="userSpaceOnUse">
+                  <stop offset="0" stop-color="#000000" stop-opacity="0.12"/>
+                  <stop offset="0.28" stop-color="#ffffff" stop-opacity="0.16"/>
+                  <stop offset="0.58" stop-color="#000000" stop-opacity="0.14"/>
+                  <stop offset="0.82" stop-color="#ffffff" stop-opacity="0.18"/>
+                  <stop offset="1" stop-color="#000000" stop-opacity="0.15"/>
+                </linearGradient>
+              </defs>
+              <!-- Bagian Atas Merah Berkibar -->
+              <path d="M4 6C17 13 30 9 43 5C51 3 57 5 60 11V26C56 20 50 18 42 20C29 24 17 28 4 21V6Z" fill="url(#flagWaveRed)"/>
+              <!-- Bagian Bawah Putih Berkibar -->
+              <path d="M4 21C17 28 29 24 42 20C50 18 56 20 60 26V41C56 36 50 34 42 36C29 40 17 44 4 38V21Z" fill="url(#flagWaveWhite)" stroke="rgba(15, 23, 42, 0.22)" stroke-width="0.8" stroke-linejoin="round"/>
+              <!-- Efek Lipatan Kain Berkibar -->
+              <path d="M4 6C17 13 30 9 43 5C51 3 57 5 60 11V41C56 36 50 34 42 36C29 40 17 44 4 38V6Z" fill="url(#flagFoldLight)"/>
+            </svg>
+          </span>
+        </a>
+      </div>
+    </header>
+
+    <main class="page-main home-main">
+      <div class="container">
+        <!-- Foto Utama dengan Overlay Teks Sambutan di kiri bawah -->
+        <section class="home-hero-card" id="heroPhotoFrame" aria-label="Foto Utama Lingkungan RT 07 RW 03">
+          <img
+            id="heroPhotoImg"
+            alt="Lingkungan LIKASAN RT 07 RW 03"
+            referrerpolicy="no-referrer"
+          />
+          <div class="hero-fallback">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M3 10.5L12 3l9 7.5" />
+              <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
+            </svg>
+          </div>
+          <div class="home-hero-scrim" aria-hidden="true"></div>
+          <div class="home-hero-overlay">
+            <span class="home-hero-badge" id="heroBadgeText" hidden></span>
+            <h2 class="home-hero-title" id="heroTitleText">LIKASAN RT 07 RW 03</h2>
+            <p class="home-hero-slogan" id="welcomeQuoteText">
+              JANGAN HANYA SLOGAN NYA SAJA GUYUB RUKUN WUJUDKANLAH SLOGAN ITU
+            </p>
+          </div>
+        </section>
+        <script>
+          (function () {
+            var defaultHero = '/src/assets/images/hero_lingkungan_rt_1796206240809.jpg';
+            var img = document.getElementById('heroPhotoImg');
+            var frame = document.getElementById('heroPhotoFrame');
+            if (!img) return;
+            var heroSrc = '';
+            try {
+              var raw = localStorage.getItem('galeri_erte_rt07_data_v1');
+              if (raw) {
+                var parsed = JSON.parse(raw);
+                if (parsed && parsed.home) {
+                  if (parsed.home.heroPhoto) heroSrc = String(parsed.home.heroPhoto).trim();
+                  var titleEl = document.getElementById('heroTitleText');
+                  var quoteEl = document.getElementById('welcomeQuoteText');
+                  var badgeEl = document.getElementById('heroBadgeText');
+                  if (titleEl && parsed.home.heroTitle) titleEl.textContent = parsed.home.heroTitle;
+                  if (quoteEl && parsed.home.welcomeQuote) quoteEl.textContent = parsed.home.welcomeQuote;
+                  if (badgeEl) {
+                    var bVal = String(parsed.home.heroBadge || '').trim();
+                    var showB = Boolean(parsed.home.heroBadgeEnabled) && bVal.length > 0;
+                    badgeEl.textContent = bVal;
+                    badgeEl.hidden = !showB;
+                  }
+                }
+              }
+              if (!heroSrc) {
+                var mirrorHero = localStorage.getItem('galeri_erte_rt07_hero_photo_v1');
+                if (mirrorHero) heroSrc = String(mirrorHero).trim();
+              }
+            } catch (e) {}
+            var finalSrc = heroSrc || defaultHero;
+            if (
+              finalSrc.indexOf('http://') === 0 ||
+              finalSrc.indexOf('https://') === 0 ||
+              finalSrc.indexOf('/') === 0 ||
+              finalSrc.indexOf('./') === 0 ||
+              finalSrc.indexOf('data:image/') === 0
+            ) {
+              img.src = finalSrc;
+            } else {
+              if (frame) frame.classList.add('is-broken');
+            }
+          })();
+        </script>
+
+        <!-- Menu Website (3 kolom di desktop sesuai desain referensi) -->
+        <section class="home-menu-section" aria-labelledby="menuWebsiteHeading">
+          <h2 class="home-section-heading" id="menuWebsiteHeading">Menu Website</h2>
+          <div class="home-menu-grid">
+            <a href="struktur.html" class="home-menu-card">
+              <span class="home-menu-icon-box" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+                  <circle cx="9" cy="8" r="3.2" fill="#475569" stroke="#0f172a" stroke-width="1.4"/>
+                  <path d="M3.5 18.5c0-2.8 2.4-4.8 5.5-4.8s5.5 2 5.5 4.8" fill="#475569" stroke="#0f172a" stroke-width="1.4" stroke-linecap="round"/>
+                  <circle cx="15.8" cy="8.5" r="2.7" fill="#64748b" stroke="#0f172a" stroke-width="1.3"/>
+                  <path d="M13.5 18.5c.3-2.3 1.9-3.9 4.2-3.9 1.6 0 2.9.8 3.6 2.1" fill="#64748b" stroke="#0f172a" stroke-width="1.3" stroke-linecap="round"/>
+                </svg>
+              </span>
+              <h3 class="home-menu-card-title">Struktur RT</h3>
+              <p class="home-menu-card-desc">Susunan pengurus RT 07 RW 03</p>
+            </a>
+
+            <a href="jimpitan.html" class="home-menu-card">
+              <span class="home-menu-icon-box" aria-hidden="true">
+                <img
+                  src="/src/assets/images/ikon_jimpitan_kaleng.png"
+                  alt=""
+                  width="285"
+                  height="512"
+                  class="home-menu-icon-img"
+                />
+              </span>
+              <h3 class="home-menu-card-title">Data Jimpitan</h3>
+              <p class="home-menu-card-desc">Laporan pemasukan dan pengeluaran kas</p>
+            </a>
+
+            <a href="galeri.html" class="home-menu-card">
+              <span class="home-menu-icon-box" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+                  <path d="M4 8.5A2 2 0 0 1 6 6.5h2.2l1.2-1.7A1.5 1.5 0 0 1 10.6 4h2.8a1.5 1.5 0 0 1 1.2.8l1.2 1.7H18a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8.5z" fill="#334155" stroke="#0f172a" stroke-width="1.4"/>
+                  <circle cx="12" cy="12.5" r="3.4" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.4"/>
+                  <circle cx="12" cy="12.5" r="1.4" fill="#0f172a"/>
+                </svg>
+              </span>
+              <h3 class="home-menu-card-title">Galeri</h3>
+              <p class="home-menu-card-desc">Foto dan dokumentasi kegiatan warga</p>
+            </a>
+
+            <a href="cctv.html" class="home-menu-card">
+              <span class="home-menu-icon-box" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+                  <rect x="4" y="7" width="12.5" height="9" rx="1.6" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.4"/>
+                  <path d="M16.5 9.8l4-2.2v7.8l-4-2.2V9.8z" fill="#94a3b8" stroke="#0f172a" stroke-width="1.4" stroke-linejoin="round"/>
+                  <path d="M9.5 16v3M7 19h5" stroke="#0f172a" stroke-width="1.4" stroke-linecap="round"/>
+                </svg>
+              </span>
+              <h3 class="home-menu-card-title">CCTV</h3>
+              <p class="home-menu-card-desc">Pantauan keamanan lingkungan</p>
+            </a>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Footer terpusat sesuai desain referensi -->
+    <footer class="home-footer-centered">
+      <div class="container">
+        <p class="home-footer-line home-footer-line--bold">Website RT 07 RW 03</p>
+        <p class="home-footer-line">GALERI ERTE</p>
+        <p class="home-footer-line">&copy; 2026 GALERI ERTE</p>
+      </div>
+    </footer>
+
+    <script type="module" src="./script.js"></script>
+  </body>
+</html>

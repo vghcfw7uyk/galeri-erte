@@ -1,0 +1,8 @@
+{
+  "name": "GALERI ERTE RT 07 RW 03",
+  "description": "Website Resmi Informasi Lingkungan RT 07 RW 03: Struktur Organisasi, Laporan Keuangan Jimpitan, Galeri Kegiatan Warga, dan Informasi CCTV.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

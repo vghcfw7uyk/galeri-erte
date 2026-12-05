@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Login Admin — GALERI ERTE RT 07 RW 03</title>
+    <meta name="description" content="Halaman Login Pengurus Admin GALERI ERTE RT 07 RW 03." />
+    <meta property="og:title" content="Login Admin — GALERI ERTE RT 07 RW 03" />
+    <meta property="og:description" content="Masuk ke dashboard pengelolaan konten GALERI ERTE RT 07 RW 03." />
+    <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body data-page="login" class="login-body">
+    <main class="login-stage">
+      <div class="login-card">
+        <div class="login-brand">
+          <div class="login-logo-box" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 10.5L12 3l9 7.5" />
+              <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
+              <path d="M9 21V13h6v8" />
+            </svg>
+          </div>
+          <span class="login-badge">GALERI ERTE &middot; RT 07 RW 03</span>
+          <h1 class="login-title">Login Admin</h1>
+          <p class="login-subtitle">Masuk untuk mengelola Jimpitan &amp; informasi lingkungan</p>
+        </div>
+
+        <form id="loginForm" class="form-stack">
+          <div id="loginError" class="alert-box alert-error" style="display: none;"></div>
+
+          <div class="form-group">
+            <label class="form-label" for="loginUsername">Username</label>
+            <input
+              type="text"
+              id="loginUsername"
+              class="form-control login-input"
+              placeholder="Masukkan username"
+              autocomplete="username"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="loginPassword">Password</label>
+            <input
+              type="password"
+              id="loginPassword"
+              class="form-control login-input"
+              placeholder="Masukkan password"
+              autocomplete="current-password"
+              required
+            />
+          </div>
+
+          <button type="submit" class="btn login-submit-btn">
+            <span>Masuk ke Dashboard</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </button>
+
+          <p class="login-hint">
+            Akses standar: <strong>admin</strong> / <strong>rt07rw03</strong>
+          </p>
+        </form>
+
+        <div class="login-back-wrap">
+          <a href="index.html" class="login-back-link">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+            <span>Kembali ke Beranda</span>
+          </a>
+        </div>
+      </div>
+    </main>
+
+    <script type="module" src="./script.js"></script>
+  </body>
+</html>

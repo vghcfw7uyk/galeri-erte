@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin Jimpitan RT 07 RW 03 — GALERI ERTE</title>
+    <meta name="description" content="Admin Jimpitan RT 07 RW 03 untuk pengelolaan keuangan dan kegiatan lingkungan." />
+    <meta property="og:title" content="Admin Jimpitan RT 07 RW 03 — GALERI ERTE" />
+    <meta property="og:description" content="Pengelolaan keuangan jimpitan dan informasi lingkungan RT 07 RW 03." />
+    <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body data-page="admin" class="jimpitan-body admin-body">
+    <header class="jimpitan-top-header">
+      <div class="jimpitan-banner">
+        <div class="admin-container admin-banner-inner">
+          <div class="admin-banner-center">
+            <h1 class="jimpitan-banner-title admin-banner-title">
+              <span class="admin-banner-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 10.5L12 3l9 7.5" />
+                  <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
+                  <path d="M9 21V13h6v8" />
+                </svg>
+              </span>
+              <span>ADMIN JIMPITAN RT 07 RW 03</span>
+            </h1>
+            <p class="jimpitan-banner-subtitle">Pengelolaan Keuangan dan Kegiatan Lingkungan</p>
+          </div>
+          <button type="button" class="admin-banner-logout" id="adminLogoutBtn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <span>Keluar</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <nav class="jimpitan-nav-strip" aria-label="Menu Admin">
+      <div class="jimpitan-container jimpitan-nav-inner">
+        <button type="button" class="struktur-pill-link" data-admin-tab="beranda-galeri">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          <span>Beranda &amp; Galeri</span>
+        </button>
+        <button type="button" class="struktur-pill-link" data-admin-tab="struktur">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Struktur RT</span>
+        </button>
+        <button type="button" class="struktur-pill-link active" data-admin-tab="jimpitan">
+          <img src="/src/assets/images/ikon_jimpitan_kaleng.png" alt="" width="285" height="512" class="jimpitan-nav-icon" aria-hidden="true" />
+          <span>Data Jimpitan</span>
+        </button>
+        <button type="button" class="struktur-pill-link" data-admin-tab="cctv">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="7" width="14" height="10" rx="2"/><polygon points="16 10 22 7 22 17 16 14"/></svg>
+          <span>CCTV</span>
+        </button>
+      </div>
+    </nav>
+
+    <main class="jimpitan-main">
+      <div class="admin-container">
+        <!-- 1. TAB JIMPITAN -->
+        <section class="admin-panel active" data-admin-panel="jimpitan">
+          <div class="admin-subtabs no-print" role="tablist" aria-label="Menu Kelola Jimpitan">
+            <button type="button" class="admin-subtab-btn active" data-jimpitan-subtab="keuangan">Catat Transaksi</button>
+            <button type="button" class="admin-subtab-btn" data-jimpitan-subtab="laporan">Laporan &amp; Cetak</button>
+          </div>
+
+          <div class="admin-subpanel active" data-jimpitan-subpanel="keuangan">
+          <!-- 2 Kartu Ringkasan Utama: Saldo Saat Ini & Pengeluaran Bulan Ini -->
+          <div class="admin-top-summary-grid">
+            <div class="admin-hero-card admin-hero-card--saldo">
+              <div class="admin-hero-label">
+                <span aria-hidden="true">
+                  <img src="/src/assets/images/ikon_jimpitan_kaleng.png" alt="" width="285" height="512" class="jimpitan-card-icon" />
+                </span>
+                <span>Saldo Saat Ini</span>
+              </div>
+              <p class="admin-hero-amount tabular-nums" id="dashSaldoSaatIni">Rp 0</p>
+            </div>
+
+            <div class="admin-hero-card admin-hero-card--expense">
+              <div class="admin-hero-label">
+                <span aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.92)" stroke-width="2">
+                    <rect x="3" y="4" width="18" height="18" rx="2" />
+                    <line x1="8" y1="16" x2="8" y2="12" />
+                    <line x1="12" y1="16" x2="12" y2="9" />
+                    <line x1="16" y1="16" x2="16" y2="11" />
+                  </svg>
+                </span>
+                <span>Pengeluaran Bulan Ini</span>
+              </div>
+              <p class="admin-hero-amount tabular-nums" id="dashPengeluaranBulanIni">Rp 0</p>
+            </div>
+          </div>
+
+          <!-- Laporan Keuangan Hari Ini -->
+          <div class="jimpitan-panel-card">
+            <div class="admin-section-bar" style="margin-bottom: 14px;">
+              <h2 class="jimpitan-panel-title" style="margin: 0;">
+                <span aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1565c0" stroke-width="2">
+                    <rect x="3" y="4" width="18" height="18" rx="2" />
+                    <line x1="16" y1="2" x2="16" y2="6" />
+                    <line x1="8" y1="2" x2="8" y2="6" />
+                    <line x1="3" y1="10" x2="21" y2="10" />
+                  </svg>
+                </span>
+                <span>Laporan Keuangan Hari Ini</span>
+              </h2>
+              <div class="admin-today-actions no-print">
+                <button type="button" class="btn btn-primary btn-sm" id="shareTodayPhotoBtn">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                  <span>Bagikan Foto</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="admin-today-grid">
+              <div class="admin-today-box">
+                <div class="admin-today-label">Tanggal</div>
+                <div class="admin-today-val tabular-nums" id="adminTodayDate">-</div>
+              </div>
+              <div class="admin-today-box">
+                <div class="admin-today-label">Pemasukan Hari Ini</div>
+                <div class="admin-today-val amount-income tabular-nums" id="dashPemasukanHariIni">Rp 0</div>
+              </div>
+              <div class="admin-today-box">
+                <div class="admin-today-label">Pengeluaran Hari Ini</div>
+                <div class="admin-today-val amount-expense tabular-nums" id="dashPengeluaranHariIni">Rp 0</div>
+              </div>
+            </div>
+          </div>
+
+
+          <!-- 2 Kolom Formulir Sejajar: Tambah Pemasukan & Tambah Pengeluaran -->
+          <div class="admin-tx-forms-grid">
+            <div class="jimpitan-panel-card" style="margin-bottom: 0;">
+              <h2 class="jimpitan-panel-title" style="margin-bottom: 14px;">
+                <span class="tx-heading-icon tx-heading-icon--in" aria-hidden="true">+</span>
+                <span>Tambah Pemasukan</span>
+              </h2>
+              <form id="incomeAddForm" class="form-stack">
+                <div id="incomeFormAlert" class="alert-box" style="display: none;"></div>
+                <div class="form-group">
+                  <label class="form-label" for="incomeDateInput">Tanggal</label>
+                  <input type="date" id="incomeDateInput" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="incomeAmountInput">Nominal Pemasukan</label>
+                  <input type="text" inputmode="numeric" autocomplete="off" id="incomeAmountInput" class="form-control tabular-nums" placeholder="Contoh: 50.000" required />
+                  <span class="form-help" id="incomeAmountPreview">Format: Rp 0</span>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="incomeDescInput">Keterangan</label>
+                  <textarea id="incomeDescInput" class="form-control" rows="3" placeholder="Keterangan pemasukan" required></textarea>
+                </div>
+                <div>
+                  <button type="submit" class="btn btn-income" id="incomeSubmitBtn">Simpan Pemasukan</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="jimpitan-panel-card" style="margin-bottom: 0;">
+              <h2 class="jimpitan-panel-title" style="margin-bottom: 6px;">
+                <span class="tx-heading-icon tx-heading-icon--out" aria-hidden="true">&minus;</span>
+                <span>Tambah Pengeluaran</span>
+              </h2>
+              <p class="admin-saldo-available tabular-nums">
+                Saldo tersedia: <strong id="expenseAvailableBalance">Rp 0</strong>
+              </p>
+              <form id="expenseAddForm" class="form-stack">
+                <div id="expenseFormAlert" class="alert-box" style="display: none;"></div>
+                <div class="form-group">
+                  <label class="form-label" for="expenseDateInput">Tanggal</label>
+                  <input type="date" id="expenseDateInput" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="expenseAmountInput">Nominal Pengeluaran</label>
+                  <input type="text" inputmode="numeric" autocomplete="off" id="expenseAmountInput" class="form-control tabular-nums" placeholder="Contoh: 25.000" required />
+                  <span class="form-help" id="expenseAmountPreview">Format: Rp 0</span>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="expenseDescInput">Keterangan</label>
+                  <textarea id="expenseDescInput" class="form-control" rows="3" placeholder="Contoh: Pembelian perlengkapan" required></textarea>
+                </div>
+                <div>
+                  <button type="submit" class="btn btn-expense" id="expenseSubmitBtn">Simpan Pengeluaran</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- Ringkasan Keseluruhan & Grafik Bulanan (Bisa Dilipat agar Ringkas) -->
+          <details class="jimpitan-panel-card admin-simple-details">
+            <summary class="admin-details-summary">
+              <span>Ringkasan Total &amp; Grafik Bulanan</span>
+              <span class="admin-details-hint">Klik untuk lihat</span>
+            </summary>
+            <div class="admin-details-body">
+              <div class="admin-mini-kpi-grid">
+                <div class="admin-today-box">
+                  <div class="admin-today-label">Total Pemasukan</div>
+                  <div class="admin-today-val amount-income tabular-nums" id="dashTotalPemasukan">Rp 0</div>
+                </div>
+                <div class="admin-today-box">
+                  <div class="admin-today-label">Total Pengeluaran</div>
+                  <div class="admin-today-val amount-expense tabular-nums" id="dashTotalPengeluaran">Rp 0</div>
+                </div>
+                <div class="admin-today-box">
+                  <div class="admin-today-label">Pemasukan Bulan Ini</div>
+                  <div class="admin-today-val amount-income tabular-nums" id="dashPemasukanBulanIni">Rp 0</div>
+                </div>
+                <div class="admin-today-box">
+                  <div class="admin-today-label">Jumlah Transaksi</div>
+                  <div class="admin-today-val kpi-amount--balance tabular-nums" id="dashJumlahTransaksi">0</div>
+                </div>
+              </div>
+
+              <div class="chart-legend" style="margin-bottom: 10px;">
+                <span class="legend-item"><span class="legend-swatch legend-swatch--income"></span>Pemasukan</span>
+                <span class="legend-item"><span class="legend-swatch legend-swatch--expense"></span>Pengeluaran</span>
+              </div>
+              <div class="admin-chart-wrap" id="dashMonthlyChart"></div>
+            </div>
+          </details>
+
+          <!-- Kategori Riwayat Pemasukan & Pengeluaran -->
+          <div class="jimpitan-panel-card">
+            <div class="admin-section-bar" style="margin-bottom: 12px;">
+              <h2 class="jimpitan-panel-title" style="margin: 0;">Kategori Riwayat Transaksi</h2>
+            </div>
+
+            <div class="admin-category-cards-grid">
+              <button type="button" class="admin-category-card admin-category-card--in" data-open-history-category="pemasukan">
+                <div class="admin-category-card-top">
+                  <span class="tx-heading-icon tx-heading-icon--in" aria-hidden="true">+</span>
+                  <span class="admin-category-card-title">Pemasukan</span>
+                  <span class="form-help tabular-nums" id="recentIncomeCount">0 transaksi</span>
+                </div>
+                <div class="admin-category-card-bottom">
+                  <strong class="admin-today-val amount-income tabular-nums" id="recentIncomeTotal">Rp 0</strong>
+                  <span class="admin-category-card-link">Lihat Daftar</span>
+                </div>
+              </button>
+
+              <button type="button" class="admin-category-card admin-category-card--out" data-open-history-category="pengeluaran">
+                <div class="admin-category-card-top">
+                  <span class="tx-heading-icon tx-heading-icon--out" aria-hidden="true">&minus;</span>
+                  <span class="admin-category-card-title">Pengeluaran</span>
+                  <span class="form-help tabular-nums" id="recentExpenseCount">0 transaksi</span>
+                </div>
+                <div class="admin-category-card-bottom">
+                  <strong class="admin-today-val amount-expense tabular-nums" id="recentExpenseTotal">Rp 0</strong>
+                  <span class="admin-category-card-link">Lihat Daftar</span>
+                </div>
+              </button>
+            </div>
+
+            <div id="categoryDrawer" class="admin-category-drawer" hidden>
+              <div class="admin-category-drawer-header">
+                <h3 class="section-heading" style="margin: 0; font-size: 0.95rem;" id="categoryDrawerTitle">Daftar Pemasukan</h3>
+                <div class="admin-category-drawer-tools">
+                  <input type="search" id="categoryDrawerSearch" class="form-control admin-category-drawer-search" placeholder="Cari keterangan..." />
+                  <button type="button" class="btn btn-outline btn-sm" id="categoryDrawerCloseBtn">Tutup</button>
+                </div>
+              </div>
+              <div class="admin-category-drawer-table-wrap">
+                <table class="data-table responsive-table">
+                  <thead>
+                    <tr>
+                      <th>Tanggal</th>
+                      <th class="col-amount">Nominal</th>
+                      <th>Keterangan</th>
+                      <th style="width: 156px;">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="categoryDrawerTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          </div>
+
+          <!-- 1C. SUB-TAB LAPORAN & CETAK -->
+          <div class="admin-subpanel" data-jimpitan-subpanel="laporan">
+          <div class="jimpitan-panel-card no-print">
+            <div class="admin-section-bar">
+              <div>
+                <h2 class="jimpitan-panel-title" style="margin-bottom: 2px;">Laporan Keuangan Jimpitan</h2>
+                <p class="form-help" style="margin: 0;">Pilih bulan dan tahun untuk melihat rekap harian, bulanan, dan tahunan.</p>
+              </div>
+              <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                <button type="button" class="btn btn-primary" id="printReportBtn">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                  <span>Cetak Laporan</span>
+                </button>
+                <button type="button" class="btn btn-outline" id="downloadPrintableReportBtn">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  <span>Unduh Siap Cetak</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label class="form-label" for="reportMonthSelect">Pilih Bulan</label>
+                <select id="reportMonthSelect" class="form-control">
+                  <option value="01">Januari</option>
+                  <option value="02">Februari</option>
+                  <option value="03">Maret</option>
+                  <option value="04">April</option>
+                  <option value="05">Mei</option>
+                  <option value="06">Juni</option>
+                  <option value="07">Juli</option>
+                  <option value="08">Agustus</option>
+                  <option value="09">September</option>
+                  <option value="10">Oktober</option>
+                  <option value="11">November</option>
+                  <option value="12">Desember</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="reportYearSelect">Pilih Tahun</label>
+                <select id="reportYearSelect" class="form-control"></select>
+              </div>
+            </div>
+          </div>
+
+          <div class="printable-report" id="printableReportArea">
+            <div class="print-only-header">
+              <h2>LAPORAN KEUANGAN JIMPITAN — GALERI ERTE RT 07 RW 03</h2>
+              <p id="printReportPeriodText"></p>
+            </div>
+
+            <div class="report-cards-grid">
+              <div class="jimpitan-panel-card" style="margin-bottom: 0;">
+                <h3 class="section-heading" style="font-size: 1rem;">Laporan Harian (Hari Ini)</h3>
+                <div class="report-metric-list">
+                  <div class="report-metric-row">
+                    <span>Total Pemasukan</span>
+                    <strong class="amount-income tabular-nums" id="repDailyIncome">Rp 0</strong>
+                  </div>
+                  <div class="report-metric-row">
+                    <span>Total Pengeluaran</span>
+                    <strong class="amount-expense tabular-nums" id="repDailyExpense">Rp 0</strong>
+                  </div>
+                  <div class="report-metric-row">
+                    <span>Selisih Hari Ini</span>
+                    <strong class="tabular-nums" id="repDailyDiff">Rp 0</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div class="jimpitan-panel-card" style="margin-bottom: 0;">
+                <h3 class="section-heading" style="font-size: 1rem;" id="repMonthlyHeading">Laporan Bulanan</h3>
+                <div class="report-metric-list">
+                  <div class="report-metric-row">
+                    <span>Pemasukan Bulan Ini</span>
+                    <strong class="amount-income tabular-nums" id="repMonthlyIncome">Rp 0</strong>
+                  </div>
+                  <div class="report-metric-row">
+                    <span>Pengeluaran Bulan Ini</span>
+                    <strong class="amount-expense tabular-nums" id="repMonthlyExpense">Rp 0</strong>
+                  </div>
+                  <div class="report-metric-row">
+                    <span>Saldo Akhir Bulan</span>
+                    <strong class="kpi-amount--balance tabular-nums" id="repMonthlyBalance">Rp 0</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div class="jimpitan-panel-card" style="margin-bottom: 0;">
+                <h3 class="section-heading" style="font-size: 1rem;" id="repYearlyHeading">Laporan Tahunan</h3>
+                <div class="report-metric-list">
+                  <div class="report-metric-row">
+                    <span>Pemasukan Setahun</span>
+                    <strong class="amount-income tabular-nums" id="repYearlyIncome">Rp 0</strong>
+                  </div>
+                  <div class="report-metric-row">
+                    <span>Pengeluaran Setahun</span>
+                    <strong class="amount-expense tabular-nums" id="repYearlyExpense">Rp 0</strong>
+                  </div>
+                  <div class="report-metric-row">
+                    <span>Saldo Akhir Tahun</span>
+                    <strong class="kpi-amount--balance tabular-nums" id="repYearlyBalance">Rp 0</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="jimpitan-panel-card" style="padding: 0; overflow: hidden; margin-top: 20px;">
+              <div class="table-card-header">
+                <h3 class="section-heading" style="margin: 0; font-size: 1rem;" id="repTableHeading">Rekapitulasi Bulanan</h3>
+              </div>
+              <table class="data-table responsive-table">
+                <thead>
+                  <tr>
+                    <th>Bulan</th>
+                    <th class="col-amount">Pemasukan</th>
+                    <th class="col-amount">Pengeluaran</th>
+                    <th class="col-amount">Selisih</th>
+                    <th class="col-amount">Saldo Akhir Bulan</th>
+                  </tr>
+                </thead>
+                <tbody id="repYearlyTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          </div>
+        </section>
+
+        <!-- 2. TAB GABUNGAN KELOLA BERANDA & GALERI (Simpel & Ringkas) -->
+        <section class="admin-panel" data-admin-panel="beranda-galeri">
+          <div class="admin-tx-forms-grid" style="margin-bottom: 20px;">
+            <!-- Edit Halaman Beranda -->
+            <div class="jimpitan-panel-card" style="margin-bottom: 0;">
+              <h2 class="jimpitan-panel-title">Edit Halaman Beranda</h2>
+              <form id="homeSettingsForm" class="form-stack">
+                <div class="form-group">
+                  <label class="form-label" for="heroTitleInput">Judul Utama</label>
+                  <input type="text" id="heroTitleInput" class="form-control" placeholder="LIKASAN RT 07 RW 03" required />
+                </div>
+                <div class="form-group">
+                  <label class="admin-checkbox-label" for="heroBadgeEnabledInput">
+                    <input type="checkbox" id="heroBadgeEnabledInput" />
+                    <span>Tampilkan label biru di foto utama</span>
+                  </label>
+                  <input type="text" id="heroBadgeInput" class="form-control" placeholder="Teks label (contoh: GALERI ERTE)" />
+                  <span class="form-help">Centang jika ingin menampilkan label biru di atas judul foto utama, atau hilangkan centang agar tidak tampil.</span>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="welcomeQuoteInput">Sambutan / Slogan</label>
+                  <input type="text" id="welcomeQuoteInput" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="heroUrlInput">Foto Utama (URL / Path)</label>
+                  <input type="text" id="heroUrlInput" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="heroFileInput">Atau Unggah Foto dari Perangkat</label>
+                  <input type="file" id="heroFileInput" class="form-control" accept="image/*" />
+                </div>
+                <div>
+                  <button type="submit" class="btn btn-primary">Simpan Beranda</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Tambah / Edit Galeri -->
+            <div class="jimpitan-panel-card" style="margin-bottom: 0;">
+              <h2 class="jimpitan-panel-title">Tambah / Edit Galeri</h2>
+              <form id="galeriForm" class="form-stack">
+                <input type="hidden" id="galeriEditId" />
+                <div class="form-group">
+                  <label class="form-label" for="galeriTitleInput">Nama Kegiatan</label>
+                  <input type="text" id="galeriTitleInput" class="form-control" placeholder="Contoh: Kerja Bakti Minggu Pagi" required />
+                </div>
+                <div class="form-grid-2">
+                  <div class="form-group">
+                    <label class="form-label" for="galeriTypeInput">Jenis Media</label>
+                    <select id="galeriTypeInput" class="form-control">
+                      <option value="photo">Foto</option>
+                      <option value="video">Video</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="galeriDateInput">Tanggal</label>
+                    <input type="date" id="galeriDateInput" class="form-control" required />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="galeriUrlInput">File Foto / Video (URL / Path)</label>
+                  <input type="text" id="galeriUrlInput" class="form-control" placeholder="/src/assets/images/... atau https://..." required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="galeriFileInput">Atau Unggah dari Perangkat</label>
+                  <input type="file" id="galeriFileInput" class="form-control" accept="image/*,video/mp4,video/webm" />
+                </div>
+                <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+                  <button type="submit" class="btn btn-primary" id="galeriSubmitBtn">Tambah ke Galeri</button>
+                  <button type="button" class="btn btn-outline" id="galeriCancelBtn" style="display: none;">Batal Edit</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- Daftar Galeri -->
+          <div class="jimpitan-panel-card">
+            <h2 class="jimpitan-panel-title">Daftar Foto &amp; Video Galeri</h2>
+            <div class="admin-list" id="adminGaleriList"></div>
+          </div>
+
+          <!-- Informasi Lingkungan (Lipat agar tetap simpel) -->
+          <details class="jimpitan-panel-card admin-simple-details">
+            <summary class="admin-details-summary">
+              <span>Kelola Informasi Lingkungan (Beranda)</span>
+              <span class="admin-details-hint">Klik untuk buka / tutup</span>
+            </summary>
+            <div class="admin-details-body">
+              <form id="infoForm" class="form-stack" style="margin-bottom: 20px;">
+                <input type="hidden" id="infoEditId" />
+                <div class="form-grid-2">
+                  <div class="form-group">
+                    <label class="form-label" for="infoCategoryInput">Kategori Informasi</label>
+                    <input type="text" id="infoCategoryInput" class="form-control" placeholder="Contoh: Pengumuman RT" required />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="infoDateInput">Tanggal</label>
+                    <input type="date" id="infoDateInput" class="form-control" required />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="infoTitleInput">Judul Informasi</label>
+                  <input type="text" id="infoTitleInput" class="form-control" placeholder="Judul pengumuman atau kegiatan" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="infoBodyInput">Isi Informasi</label>
+                  <textarea id="infoBodyInput" class="form-control" placeholder="Tuliskan detail informasi untuk warga..." required></textarea>
+                </div>
+                <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+                  <button type="submit" class="btn btn-primary" id="infoSubmitBtn">Tambah Informasi</button>
+                  <button type="button" class="btn btn-outline" id="infoCancelBtn" style="display: none;">Batal Edit</button>
+                </div>
+              </form>
+              <div class="admin-list" id="adminInfoList"></div>
+            </div>
+          </details>
+        </section>
+
+        <!-- 3. TAB KELOLA STRUKTUR RT -->
+        <section class="admin-panel" data-admin-panel="struktur">
+          <div class="admin-tx-forms-grid" style="margin-bottom: 20px;">
+            <div class="jimpitan-panel-card" style="margin-bottom: 0;">
+              <h2 class="jimpitan-panel-title">Tambah / Edit Pengurus RT</h2>
+              <form id="strukturForm" class="form-stack">
+                <input type="hidden" id="strukturEditId" />
+                <div class="form-group">
+                  <label class="form-label" for="strukturRoleInput">Jabatan</label>
+                  <input type="text" id="strukturRoleInput" class="form-control" placeholder="Contoh: Ketua RT / Seksi Keamanan" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="strukturNameInput">Nama Pengurus</label>
+                  <input type="text" id="strukturNameInput" class="form-control" placeholder="Nama lengkap pengurus" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="strukturTierInput">Posisi di Bagan Struktur</label>
+                  <select id="strukturTierInput" class="form-control">
+                    <option value="1">Baris 1 (Paling Atas) — Ketua RT</option>
+                    <option value="2">Baris 2 (Tengah) — Wakil, Sekretaris, Bendahara</option>
+                    <option value="3">Baris 3 (Bawah) — Anggota / Seksi</option>
+                  </select>
+                  <span class="form-help">Menentukan letak baris jabatan di bagan struktur: atas untuk Ketua RT, tengah untuk pengurus inti, bawah untuk anggota seksi.</span>
+                </div>
+                <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+                  <button type="submit" class="btn btn-primary" id="strukturSubmitBtn">Tambah Pengurus</button>
+                  <button type="button" class="btn btn-outline" id="strukturCancelBtn" style="display: none;">Batal Edit</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="jimpitan-panel-card" style="margin-bottom: 0;">
+              <h2 class="jimpitan-panel-title">Edit Visi &amp; Misi</h2>
+              <form id="visiMisiForm" class="form-stack">
+                <div class="form-group">
+                  <label class="form-label" for="visiInput">Visi RT 07 RW 03</label>
+                  <textarea id="visiInput" class="form-control" rows="2" required></textarea>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="misiInput">Misi (Satu poin per baris)</label>
+                  <textarea id="misiInput" class="form-control" style="min-height: 120px;" required></textarea>
+                </div>
+                <div>
+                  <button type="submit" class="btn btn-primary">Simpan Visi &amp; Misi</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="jimpitan-panel-card">
+            <h2 class="jimpitan-panel-title">Daftar Pengurus Struktur RT</h2>
+            <div class="admin-list" id="adminStrukturList"></div>
+          </div>
+        </section>
+
+        <!-- 7. TAB KELOLA CCTV -->
+        <section class="admin-panel" data-admin-panel="cctv">
+          <div class="jimpitan-panel-card">
+            <h2 class="jimpitan-panel-title">Pengaturan Streaming CCTV Lingkungan</h2>
+            <form id="cctvForm" class="form-stack">
+              <div class="form-group">
+                <label class="form-label" for="cctvLabelInput">Nama Lokasi Kamera</label>
+                <input type="text" id="cctvLabelInput" class="form-control" placeholder="Contoh: Pos Kamling &amp; Gerbang Utama RT 07" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="cctvUrlInput">URL Streaming CCTV (MP4 / WebM / Embed)</label>
+                <input type="text" id="cctvUrlInput" class="form-control" placeholder="Kosongkan jika belum terhubung ke server streaming" />
+                <span class="form-help">Jika dikosongkan, halaman CCTV akan menampilkan pesan bahwa CCTV belum terhubung ke server streaming.</span>
+              </div>
+              <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+                <button type="submit" class="btn btn-primary">Simpan Pengaturan CCTV</button>
+                <button type="button" class="btn btn-danger" id="cctvClearBtn">Putuskan Koneksi Streaming</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <footer class="struktur-mini-footer">
+          Website Resmi Jimpitan RT 07 RW 03 &middot; GALERI ERTE
+        </footer>
+      </div>
+    </main>
+
+    <!-- Modal Edit Transaksi Jimpitan -->
+    <div class="admin-modal-backdrop" id="txEditModal" role="dialog" aria-modal="true" aria-labelledby="txEditModalTitle">
+      <div class="card admin-modal-card">
+        <div class="admin-modal-header">
+          <h2 class="section-heading" style="margin: 0;" id="txEditModalTitle">Edit Transaksi Jimpitan</h2>
+          <button type="button" class="btn btn-outline btn-sm" id="txEditModalCloseBtn">Tutup</button>
+        </div>
+        <form id="txEditModalForm" class="form-stack">
+          <input type="hidden" id="modalTxId" />
+          <div id="modalTxAlert" class="alert-box" style="display: none;"></div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label" for="modalTxType">Jenis Transaksi</label>
+              <select id="modalTxType" class="form-control">
+                <option value="pemasukan">Pemasukan</option>
+                <option value="pengeluaran">Pengeluaran</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modalTxDate">Tanggal</label>
+              <input type="date" id="modalTxDate" class="form-control" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="modalTxAmount">Nominal (Rp)</label>
+            <input type="text" inputmode="numeric" autocomplete="off" id="modalTxAmount" class="form-control tabular-nums" placeholder="Contoh: 50.000" required />
+            <span class="form-help" id="modalTxAmountPreview">Format: Rp 0</span>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="modalTxDesc">Keterangan</label>
+            <input type="text" id="modalTxDesc" class="form-control" required />
+          </div>
+          <div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 6px;">
+            <button type="button" class="btn btn-outline" id="txEditCancelBtn">Batal</button>
+            <button type="submit" class="btn btn-primary" id="txEditSaveBtn">Simpan Perubahan</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal Konfirmasi (Hapus / Impor JSON) -->
+    <div class="admin-modal-backdrop" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+      <div class="card admin-modal-card" style="max-width: 440px;">
+        <h2 class="section-heading" style="margin-bottom: 8px;" id="confirmModalTitle">Konfirmasi</h2>
+        <p id="confirmModalMessage" style="margin: 0 0 12px; color: var(--text-primary); line-height: 1.5;"></p>
+        <p id="confirmModalDetail" class="form-help" style="margin: 0 0 20px;"></p>
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" class="btn btn-outline" id="confirmModalCancelBtn">BATAL</button>
+          <button type="button" class="btn btn-danger" id="confirmModalYesBtn">YA</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Pratinjau Cetak Laporan (Saat Browser/Pratinjau Memblokir Print Langsung) -->
+    <div class="admin-modal-backdrop no-print" id="printFallbackModal" role="dialog" aria-modal="true" aria-labelledby="printFallbackTitle">
+      <div class="card admin-modal-card" style="max-width: 720px;">
+        <div class="admin-modal-header">
+          <h2 class="section-heading" style="margin: 0;" id="printFallbackTitle">Pratinjau Cetak Laporan Keuangan</h2>
+          <button type="button" class="btn btn-outline btn-sm" id="printFallbackCloseBtn">Tutup</button>
+        </div>
+        <p class="form-help" style="margin: 0 0 14px;">
+          Dialog cetak langsung diblokir oleh jendela pratinjau/aplikasi saat ini. Gunakan tombol <strong>Unduh Laporan (Siap Cetak)</strong> lalu buka file hasilnya di browser (Chrome/Safari) untuk mencetak atau menyimpan sebagai PDF.
+        </p>
+        <div id="printFallbackPreview" style="border: 1px solid #d7e3f4; border-radius: 10px; padding: 16px; background: #ffffff; max-height: 50vh; overflow: auto; margin-bottom: 16px;"></div>
+        <div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px;">
+          <button type="button" class="btn btn-outline" id="printFallbackRetryBtn">Coba Cetak Browser</button>
+          <button type="button" class="btn btn-primary" id="printFallbackDownloadBtn">Unduh Laporan (Siap Cetak)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Bagikan Foto Laporan Harian + Link Web -->
+    <div class="admin-modal-backdrop no-print" id="shareDailyPhotoModal" role="dialog" aria-modal="true" aria-labelledby="shareDailyPhotoTitle">
+      <div class="card admin-modal-card" style="max-width: 600px;">
+        <div class="admin-modal-header">
+          <h2 class="section-heading" style="margin: 0;" id="shareDailyPhotoTitle">Bagikan Foto Laporan Hari Ini</h2>
+          <button type="button" class="btn btn-outline btn-sm" id="shareDailyPhotoCloseBtn">Tutup</button>
+        </div>
+        <p class="form-help" style="margin: 0 0 12px;">
+          Foto laporan ini bisa langsung dilihat di WhatsApp/galeri tanpa membuka web. Link web disertakan sebagai keterangan pesan agar penerima bisa langsung klik untuk masuk ke website.
+        </p>
+        <div class="share-photo-preview-box">
+          <img id="shareDailyPhotoImg" alt="Pratinjau Foto Laporan Keuangan Hari Ini" />
+        </div>
+        <div class="share-link-box">
+          <span class="form-help" style="margin: 0;">Link Web Tujuan:</span>
+          <code id="shareDailyWebUrl">-</code>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 14px;">
+          <button type="button" class="btn btn-outline" id="shareDailyCopyBtn">Salin Teks &amp; Link</button>
+          <button type="button" class="btn btn-outline" id="shareDailyDownloadBtn">Unduh Foto (PNG)</button>
+          <button type="button" class="btn btn-primary" id="shareDailyNativeBtn">Bagikan Foto + Link</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast-banner" id="adminToast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./script.js"></script>
+  </body>
+</html>

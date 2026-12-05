@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Galeri RT 07 RW 03 — GALERI ERTE</title>
+    <meta name="description" content="Galeri dokumentasi foto dan video kegiatan warga RT 07 RW 03." />
+    <meta property="og:title" content="Galeri Kegiatan Warga — GALERI ERTE RT 07 RW 03" />
+    <meta property="og:description" content="Dokumentasi foto dan video kegiatan warga lingkungan RT 07 RW 03." />
+    <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body data-page="galeri" class="jimpitan-body">
+    <header class="jimpitan-top-header">
+      <div class="jimpitan-banner">
+        <div class="jimpitan-container">
+          <h1 class="jimpitan-banner-title">Galeri RT 07 RW 03</h1>
+          <p class="jimpitan-banner-subtitle">Dokumentasi Foto dan Video Kegiatan Warga</p>
+        </div>
+      </div>
+    </header>
+
+    <nav class="jimpitan-nav-strip" aria-label="Menu Navigasi Utama">
+      <div class="jimpitan-container jimpitan-nav-inner">
+        <a href="index.html" class="struktur-pill-link">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          <span>Beranda</span>
+        </a>
+        <a href="struktur.html" class="struktur-pill-link">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Struktur RT</span>
+        </a>
+        <a href="jimpitan.html" class="struktur-pill-link">
+          <img src="/src/assets/images/ikon_jimpitan_kaleng.png" alt="" width="285" height="512" class="jimpitan-nav-icon" aria-hidden="true" />
+          <span>Data Jimpitan</span>
+        </a>
+        <a href="galeri.html" class="struktur-pill-link active">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>Galeri</span>
+        </a>
+        <a href="cctv.html" class="struktur-pill-link">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="7" width="14" height="10" rx="2"/><polygon points="16 10 22 7 22 17 16 14"/></svg>
+          <span>CCTV</span>
+        </a>
+      </div>
+    </nav>
+
+    <main class="jimpitan-main">
+      <div class="admin-container">
+        <section class="gallery-editorial-head" aria-labelledby="galleryHeading">
+          <div class="gallery-editorial-copy">
+            <h2 class="gallery-editorial-title" id="galleryHeading">Galeri Kegiatan Warga</h2>
+            <p class="gallery-editorial-desc">Dokumentasi foto dan video kebersamaan warga RT 07 RW 03.</p>
+            <p class="gallery-stats-line tabular-nums" id="galleryStatsLine"></p>
+          </div>
+
+          <div class="gallery-filter-segmented" role="tablist" aria-label="Filter jenis dokumentasi">
+            <button type="button" class="gallery-seg-btn active" role="tab" aria-selected="true" data-gallery-type="all">Semua</button>
+            <button type="button" class="gallery-seg-btn" role="tab" aria-selected="false" data-gallery-type="photo">Foto</button>
+            <button type="button" class="gallery-seg-btn" role="tab" aria-selected="false" data-gallery-type="video">Video</button>
+          </div>
+        </section>
+
+        <div class="gallery-toolbar">
+          <div class="search-box">
+            <span class="search-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+            </span>
+            <input
+              type="search"
+              id="gallerySearchInput"
+              class="search-input"
+              placeholder="Cari kegiatan, foto, atau video..."
+              aria-label="Cari foto atau video"
+            />
+            <button type="button" class="search-clear-btn" id="gallerySearchClearBtn" aria-label="Hapus pencarian" hidden>&times;</button>
+          </div>
+        </div>
+
+        <div id="galleryGridContainer"></div>
+
+        <footer class="struktur-mini-footer">
+          Website Resmi Jimpitan RT 07 RW 03
+        </footer>
+      </div>
+    </main>
+
+    <!-- Lightbox Modal -->
+    <div class="lightbox-backdrop" id="galleryLightbox" role="dialog" aria-modal="true" aria-labelledby="lightboxTitle">
+      <div class="lightbox-dialog">
+        <div class="lightbox-topbar">
+          <span class="lightbox-counter tabular-nums" id="lightboxCounter">1 / 1</span>
+          <button type="button" class="lightbox-close" id="lightboxCloseBtn" aria-label="Tutup pratinjau">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            <span>Tutup</span>
+          </button>
+        </div>
+
+        <div class="lightbox-media-box" id="lightboxMediaBox"></div>
+
+        <div class="lightbox-footer">
+          <div>
+            <h2 class="lightbox-caption-title" id="lightboxTitle"></h2>
+            <p class="lightbox-caption-meta tabular-nums" id="lightboxMeta"></p>
+          </div>
+          <div class="lightbox-nav">
+            <button type="button" class="lightbox-nav-btn" id="lightboxPrevBtn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+              <span>Sebelumnya</span>
+            </button>
+            <button type="button" class="lightbox-nav-btn" id="lightboxNextBtn">
+              <span>Berikutnya</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="lightbox-thumbs" id="lightboxThumbStrip" aria-label="Pilih dokumentasi lain"></div>
+      </div>
+    </div>
+
+    <script type="module" src="./script.js"></script>
+  </body>
+</html>
