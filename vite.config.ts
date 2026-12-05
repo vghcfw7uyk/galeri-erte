@@ -2,7 +2,10 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
+import {fileURLToPath} from 'url';
 import {defineConfig} from 'vite';
+
+const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig(() => {
   return {
@@ -19,8 +22,8 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(rootDir, 'dist');
+          const srcAssets = path.resolve(rootDir, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
@@ -31,19 +34,19 @@ export default defineConfig(() => {
     build: {
       rollupOptions: {
         input: {
-          main: path.resolve(__dirname, 'index.html'),
-          struktur: path.resolve(__dirname, 'struktur.html'),
-          jimpitan: path.resolve(__dirname, 'jimpitan.html'),
-          galeri: path.resolve(__dirname, 'galeri.html'),
-          cctv: path.resolve(__dirname, 'cctv.html'),
-          login: path.resolve(__dirname, 'login.html'),
-          admin: path.resolve(__dirname, 'admin.html'),
+          main: path.resolve(rootDir, 'index.html'),
+          struktur: path.resolve(rootDir, 'struktur.html'),
+          jimpitan: path.resolve(rootDir, 'jimpitan.html'),
+          galeri: path.resolve(rootDir, 'galeri.html'),
+          cctv: path.resolve(rootDir, 'cctv.html'),
+          login: path.resolve(rootDir, 'login.html'),
+          admin: path.resolve(rootDir, 'admin.html'),
         },
       },
     },
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(rootDir, '.'),
       },
     },
     server: {
