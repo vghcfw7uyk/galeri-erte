@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export const SUPABASE_STORAGE_BUCKET = 'galeri-erte';
-export const SITE_MEDIA_TABLE = 'site_media';
+export const SISTE_MEDIA_TABLE = 'siste_media';
 export const GALLERY_ITEMS_TABLE = 'gallery_items';
 
 const rawSupabaseUrl = String(import.meta.env.VITE_SUPABASE_URL || '').trim();
@@ -114,7 +114,7 @@ export function extractStoragePathFromPublicUrl(url: unknown): string {
 export function validateSafeMediaUrl(url: unknown): string {
   const trimmed = String(url || '').trim();
   if (!trimmed || trimmed.length > 2048) return '';
-  if (trimmed.startsWith('/src/assets/')) return trimmed;
+  if (trimmed.startsWith('/src/assets/') || trimmed.startsWith('/assets/')) return trimmed;
   if (trimmed.startsWith('https://') || trimmed.startsWith('http://')) {
     return trimmed;
   }
@@ -436,7 +436,7 @@ export async function fetchHomeMedia(): Promise<{
 }> {
   if (supabase) {
     const { data, error } = await supabase
-      .from(SITE_MEDIA_TABLE)
+      .from(SISTE_MEDIA_TABLE)
       .select('payload, storage_path')
       .eq('key', 'home_hero')
       .maybeSingle();
@@ -531,7 +531,7 @@ export function subscribeHomeMediaRealtime(channelName: string, onChange: () => 
     .channel(channelName)
     .on(
       'postgres_changes',
-      { event: '*', schema: 'public', table: SITE_MEDIA_TABLE, filter: 'key=eq.home_hero' },
+      { event: '*', schema: 'public', table: SISTE_MEDIA_TABLE, filter: 'key=eq.home_hero' },
       () => {
         onChange();
       }

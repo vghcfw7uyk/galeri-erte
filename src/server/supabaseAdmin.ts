@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export const SUPABASE_STORAGE_BUCKET = 'galeri-erte';
-export const SITE_MEDIA_TABLE = 'site_media';
+export const SISTE_MEDIA_TABLE = 'siste_media';
 export const GALLERY_ITEMS_TABLE = 'gallery_items';
 
 let cachedClient: SupabaseClient | null = null;
@@ -90,7 +90,7 @@ export function extractStoragePathFromPublicUrl(url: unknown): string {
 export function validateSafeMediaUrl(url: unknown): string {
   const trimmed = String(url || '').trim();
   if (!trimmed || trimmed.length > 2048) return '';
-  if (trimmed.startsWith('/src/assets/')) return trimmed;
+  if (trimmed.startsWith('/src/assets/') || trimmed.startsWith('/assets/')) return trimmed;
   if (trimmed.startsWith('https://') || trimmed.startsWith('http://')) {
     return trimmed;
   }

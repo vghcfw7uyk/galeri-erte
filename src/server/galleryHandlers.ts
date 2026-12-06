@@ -9,7 +9,7 @@ import {
   getSupabaseServerReader,
   removeStorageObjectServer,
   sanitizeStoragePath,
-  SITE_MEDIA_TABLE,
+  SISTE_MEDIA_TABLE,
   SUPABASE_STORAGE_BUCKET,
   validateSafeMediaUrl,
 } from './supabaseAdmin.ts';
@@ -85,14 +85,14 @@ export async function handleHomeMediaRoute(req: ApiRequest, res: ApiResponse): P
     }
 
     const { data, error } = await reader
-      .from(SITE_MEDIA_TABLE)
+      .from(SISTE_MEDIA_TABLE)
       .select('payload, storage_path')
       .eq('key', 'home_hero')
       .maybeSingle();
 
     if (error) {
       sendJson(res, 500, {
-        error: `Gagal mengambil pengaturan beranda dari tabel site_media: ${error.message}`,
+        error: `Gagal mengambil pengaturan beranda dari tabel siste_media: ${error.message}`,
       });
       return;
     }
@@ -148,7 +148,7 @@ export async function handleHomeMediaRoute(req: ApiRequest, res: ApiResponse): P
       const oldStoragePath = sanitizeStoragePath(body.previousStoragePath);
 
       const { data: existingRow } = await admin
-        .from(SITE_MEDIA_TABLE)
+        .from(SISTE_MEDIA_TABLE)
         .select('payload, storage_path')
         .eq('key', 'home_hero')
         .maybeSingle();
@@ -181,7 +181,7 @@ export async function handleHomeMediaRoute(req: ApiRequest, res: ApiResponse): P
         payload.infos = mergedInfos;
       }
 
-      const { error } = await admin.from(SITE_MEDIA_TABLE).upsert(
+      const { error } = await admin.from(SISTE_MEDIA_TABLE).upsert(
         {
           key: 'home_hero',
           payload,
@@ -193,7 +193,7 @@ export async function handleHomeMediaRoute(req: ApiRequest, res: ApiResponse): P
 
       if (error) {
         sendJson(res, 500, {
-          error: `Gagal menyimpan pengaturan beranda ke tabel site_media: ${error.message}`,
+          error: `Gagal menyimpan pengaturan beranda ke tabel siste_media: ${error.message}`,
         });
         return;
       }

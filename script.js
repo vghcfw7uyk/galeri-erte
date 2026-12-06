@@ -2913,7 +2913,10 @@ function initAdminPage() {
       }
       if (isSavingHomeSettings) return;
 
-      const nextHeroPhoto = (heroUrlInput?.value || '').trim();
+      const nextHeroPhoto =
+        (heroUrlInput?.value || '').trim() ||
+        data.home.heroPhoto ||
+        getDefaultData().home.heroPhoto;
       const nextBadgeEnabled = Boolean(heroBadgeEnabledInput?.checked);
       const nextBadge = (heroBadgeInput?.value || '').trim();
       const nextHeroTitle = (heroTitleInput?.value || '').trim() || 'LIKASAN RT 07 RW 03';
@@ -2929,10 +2932,12 @@ function initAdminPage() {
 
       try {
         const previousPath = pendingHeroStoragePath;
+        const keptStoragePath =
+          nextHeroPhoto === data.home.heroPhoto ? pendingHeroStoragePath : '';
         const saved = await saveHomeMedia(
           {
             heroPhoto: nextHeroPhoto,
-            storagePath: '',
+            storagePath: keptStoragePath,
             heroBadgeEnabled: nextBadgeEnabled,
             heroBadge: nextBadge,
             heroTitle: nextHeroTitle,
@@ -2980,7 +2985,7 @@ function initAdminPage() {
   async function persistInfosToCloud(nextInfos, successMessage) {
     showFormStatus(infoFormAlert, 'Menyinkronkan informasi beranda ke Supabase...', 'info');
     try {
-      await saveHomeMedia(
+      const saved = await saveHomeMedia(
         {
           heroPhoto: data.home.heroPhoto || getDefaultData().home.heroPhoto,
           storagePath: pendingHeroStoragePath,
@@ -2993,6 +2998,7 @@ function initAdminPage() {
         },
         pendingHeroStoragePath
       );
+      pendingHeroStoragePath = saved.storagePath || pendingHeroStoragePath;
       data.home.infos = nextInfos;
       renderAdminInfos();
       showFormStatus(infoFormAlert, successMessage, 'success');
