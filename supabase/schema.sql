@@ -23,7 +23,7 @@ create index if not exists idx_gallery_items_date
   on public.gallery_items (date desc, created_at desc);
 
 -- 2. Tabel Pengaturan Media Beranda (sinkronisasi foto utama antarperangkat)
-create table if not exists public.siste_media (
+create table if not exists public.site_media (
   key text primary key check (key in ('home_hero')),
   payload jsonb not null default '{}'::jsonb,
   storage_path text not null default '' check (
@@ -32,11 +32,27 @@ create table if not exists public.siste_media (
   updated_at timestamptz not null default now()
 );
 
--- 3. Aktifkan Row Level Security (RLS)
-alter table public.gallery_items enable row level security;
-alter table public.siste_media enable row level security;
+-- 3. Hak Akses Schema & Tabel (Publik HANYA boleh baca; tulis hanya via Server API dengan service_role)
+grant usage on schema public to anon, authenticated;
+grant select on table public.gallery_items to anon, authenticated;
+grant select on table public.site_media to anon, authenticated;
+revoke insert, update, delete on table public.gallery_items from anon, authenticated;
+revoke insert, update, delete on table public.site_media from anon, authenticated;
+grant all on table public.gallery_items to service_role;
+grant all on table public.site_media to service_role;
 
--- Kebijakan Baca Publik: semua pengunjung (tanpa login) dapat melihat foto
+-- 4. Aktifkan Row Level Security (RLS)
+alter table public.gallery_items enable row level security;
+alter table public.site_media enable row level security;
+
+-- Bersihkan kebijakan tulis publik lama jika pernah dibuat sebelumnya
+drop policy if exists "Validated insert gallery_items" on public.gallery_items;
+drop policy if exists "Validated update gallery_items" on public.gallery_items;
+drop policy if exists "Delete gallery_items" on public.gallery_items;
+drop policy if exists "Validated upsert site_media" on public.site_media;
+drop policy if exists "Validated update site_media" on public.site_media;
+
+-- Kebijakan Baca Publik: semua pengunjung (tanpa login) dapat melihat galeri dan pengaturan beranda
 drop policy if exists "Public read gallery_items" on public.gallery_items;
 create policy "Public read gallery_items"
   on public.gallery_items
@@ -44,72 +60,14 @@ create policy "Public read gallery_items"
   to anon, authenticated
   using (true);
 
-drop policy if exists "Public read siste_media" on public.siste_media;
-create policy "Public read siste_media"
-  on public.siste_media
+drop policy if exists "Public read site_media" on public.site_media;
+create policy "Public read site_media"
+  on public.site_media
   for select
   to anon, authenticated
   using (true);
 
--- Kebijakan Tulis Tervalidasi untuk Admin Frontend (tanpa service_role key di frontend)
-drop policy if exists "Validated insert gallery_items" on public.gallery_items;
-create policy "Validated insert gallery_items"
-  on public.gallery_items
-  for insert
-  to anon, authenticated
-  with check (
-    type in ('photo', 'video')
-    and char_length(trim(title)) between 1 and 200
-    and url ~ '^(/src/assets/|https?://)'
-    and (storage_path = '' or storage_path ~ '^(galeri|beranda)/[a-zA-Z0-9._-]+$')
-  );
-
-drop policy if exists "Validated update gallery_items" on public.gallery_items;
-create policy "Validated update gallery_items"
-  on public.gallery_items
-  for update
-  to anon, authenticated
-  using (true)
-  with check (
-    type in ('photo', 'video')
-    and char_length(trim(title)) between 1 and 200
-    and url ~ '^(/src/assets/|https?://)'
-    and (storage_path = '' or storage_path ~ '^(galeri|beranda)/[a-zA-Z0-9._-]+$')
-  );
-
-drop policy if exists "Delete gallery_items" on public.gallery_items;
-create policy "Delete gallery_items"
-  on public.gallery_items
-  for delete
-  to anon, authenticated
-  using (true);
-
-drop policy if exists "Validated upsert siste_media" on public.siste_media;
-create policy "Validated upsert siste_media"
-  on public.siste_media
-  for insert
-  to anon, authenticated
-  with check (
-    key = 'home_hero'
-    and jsonb_typeof(payload) = 'object'
-    and coalesce(payload->>'heroPhoto', '') ~ '^(/src/assets/|https?://)'
-    and (storage_path = '' or storage_path ~ '^(galeri|beranda)/[a-zA-Z0-9._-]+$')
-  );
-
-drop policy if exists "Validated update siste_media" on public.siste_media;
-create policy "Validated update siste_media"
-  on public.siste_media
-  for update
-  to anon, authenticated
-  using (key = 'home_hero')
-  with check (
-    key = 'home_hero'
-    and jsonb_typeof(payload) = 'object'
-    and coalesce(payload->>'heroPhoto', '') ~ '^(/src/assets/|https?://)'
-    and (storage_path = '' or storage_path ~ '^(galeri|beranda)/[a-zA-Z0-9._-]+$')
-  );
-
--- 4. Bucket Supabase Storage: galeri-erte (publik agar semua pengunjung bisa melihat foto)
+-- 5. Bucket Supabase Storage: galeri-erte (baca publik; unggah/hapus hanya melalui Server API aman)
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
   'galeri-erte',
@@ -124,6 +82,11 @@ set
   file_size_limit = 31457280,
   allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm'];
 
+-- Hapus kebijakan tulis publik storage lama jika ada
+drop policy if exists "Upload to galeri-erte bucket" on storage.objects;
+drop policy if exists "Update galeri-erte bucket" on storage.objects;
+drop policy if exists "Delete from galeri-erte bucket" on storage.objects;
+
 drop policy if exists "Public read galeri-erte bucket" on storage.objects;
 create policy "Public read galeri-erte bucket"
   on storage.objects
@@ -131,41 +94,7 @@ create policy "Public read galeri-erte bucket"
   to anon, authenticated
   using (bucket_id = 'galeri-erte');
 
-drop policy if exists "Upload to galeri-erte bucket" on storage.objects;
-create policy "Upload to galeri-erte bucket"
-  on storage.objects
-  for insert
-  to anon, authenticated
-  with check (
-    bucket_id = 'galeri-erte'
-    and (name like 'galeri/%' or name like 'beranda/%')
-    and name !~ '\.\.'
-  );
-
-drop policy if exists "Update galeri-erte bucket" on storage.objects;
-create policy "Update galeri-erte bucket"
-  on storage.objects
-  for update
-  to anon, authenticated
-  using (bucket_id = 'galeri-erte')
-  with check (
-    bucket_id = 'galeri-erte'
-    and (name like 'galeri/%' or name like 'beranda/%')
-    and name !~ '\.\.'
-  );
-
-drop policy if exists "Delete from galeri-erte bucket" on storage.objects;
-create policy "Delete from galeri-erte bucket"
-  on storage.objects
-  for delete
-  to anon, authenticated
-  using (
-    bucket_id = 'galeri-erte'
-    and (name like 'galeri/%' or name like 'beranda/%')
-    and name !~ '\.\.'
-  );
-
--- 5. Aktifkan Realtime agar foto dari satu perangkat langsung muncul di perangkat lain
+-- 6. Aktifkan Realtime agar perubahan dari server langsung muncul di semua perangkat
 do $$
 begin
   if not exists (
@@ -181,13 +110,13 @@ begin
     select 1 from pg_publication_tables
     where pubname = 'supabase_realtime'
       and schemaname = 'public'
-      and tablename = 'siste_media'
+      and tablename = 'site_media'
   ) then
-    alter publication supabase_realtime add table public.siste_media;
+    alter publication supabase_realtime add table public.site_media;
   end if;
 end $$;
 
--- 6. Seed dokumentasi awal agar foto bawaan tetap tersedia saat pertama kali dibuka
+-- 7. Seed awal agar data bawaan tetap tersedia saat pertama kali dibuka
 insert into public.gallery_items (id, title, type, category, date, url, poster, storage_path)
 values
   ('gal-1', 'Kerja Bakti Membersihkan Jalan & Taman', 'photo', 'Kerja Bakti', '2026-12-01', '/src/assets/images/galeri_kerja_bakti_1796206240218.jpg', '', ''),
@@ -196,3 +125,18 @@ values
   ('gal-4', 'Musyawarah Warga & Pengurus RT 07', 'photo', 'Rapat Warga', '2026-11-24', '/src/assets/images/galeri_rapat_warga_1796206241787.jpg', '', ''),
   ('gal-5', 'Video Dokumentasi Kegiatan Kebersamaan Warga', 'video', 'Video Kegiatan', '2026-12-03', '/src/assets/videos/kegiatan_warga_rt07.mp4', '/src/assets/images/hero_lingkungan_rt_1796206240809.jpg', '')
 on conflict (id) do nothing;
+
+insert into public.site_media (key, payload, storage_path)
+values (
+  'home_hero',
+  jsonb_build_object(
+    'heroPhoto', '/src/assets/images/hero_lingkungan_rt_1796206240809.jpg',
+    'heroTitle', 'LIKASAN RT 07 RW 03',
+    'welcomeQuote', 'JANGAN HANYA SLOGAN NYA SAJA GUYUB RUKUN WUJUDKANLAH SLOGAN ITU',
+    'heroBadge', 'GALERI ERTE',
+    'heroBadgeEnabled', false,
+    'headerTitle', 'Selamat Datang di Website'
+  ),
+  ''
+)
+on conflict (key) do nothing;

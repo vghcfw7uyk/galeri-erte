@@ -4,11 +4,13 @@
    ========================================================================== */
 
 import {
+  checkAdminSession,
   createGalleryItem,
   deleteGalleryItem,
   fetchGalleryItems,
   fetchHomeMedia,
-  isSupabaseConfigured,
+  loginAdminSession,
+  logoutAdminSession,
   removeStorageObject,
   saveHomeMedia,
   subscribeGalleryRealtime,
@@ -1423,30 +1425,49 @@ function initCctvPage() {
    PAGE 6: LOGIN ADMIN (login.html)
    ========================================================================== */
 
-function initLoginPage() {
+async function initLoginPage() {
   if (isLoggedIn()) {
-    window.location.href = 'admin.html';
-    return;
+    const serverOk = await checkAdminSession();
+    if (serverOk) {
+      window.location.href = 'admin.html';
+      return;
+    }
+    setLoggedIn(false);
   }
 
   const form = document.getElementById('loginForm');
   const errBox = document.getElementById('loginError');
   const userField = document.getElementById('loginUsername');
   const passField = document.getElementById('loginPassword');
+  const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
 
   if (!form) return;
 
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const u = (userField?.value || '').trim();
     const p = passField?.value || '';
 
-    if (u === 'admin' && p === 'garuda07') {
-      setLoggedIn(true);
-      window.location.href = 'admin.html';
-    } else if (errBox) {
-      errBox.textContent = 'Username atau password salah. Silakan coba kembali.';
-      errBox.style.display = 'block';
+    if (errBox) errBox.style.display = 'none';
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+      const ok = await loginAdminSession(u, p);
+      if (ok) {
+        setLoggedIn(true);
+        window.location.href = 'admin.html';
+      } else if (errBox) {
+        errBox.textContent = 'Username atau password salah. Silakan coba kembali.';
+        errBox.style.display = 'block';
+      }
+    } catch (err) {
+      if (errBox) {
+        errBox.textContent =
+          err?.message || 'Username atau password salah. Silakan coba kembali.';
+        errBox.style.display = 'block';
+      }
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
     }
   });
 }
@@ -1460,6 +1481,13 @@ function initAdminPage() {
     window.location.href = 'login.html';
     return;
   }
+
+  void checkAdminSession().then((ok) => {
+    if (!ok) {
+      setLoggedIn(false);
+      window.location.href = 'login.html';
+    }
+  });
 
   let data = loadData();
   const MONTH_NAMES = [
@@ -1542,7 +1570,8 @@ function initAdminPage() {
   });
 
   if (logoutBtn) {
-    logoutBtn.addEventListener('click', () => {
+    logoutBtn.addEventListener('click', async () => {
+      await logoutAdminSession();
       setLoggedIn(false);
       window.location.href = 'index.html';
     });
@@ -2884,15 +2913,6 @@ function initAdminPage() {
       }
       if (isSavingHomeSettings) return;
 
-      if (!isSupabaseConfigured) {
-        showFormStatus(
-          homeFormAlert,
-          'Supabase belum terhubung. Atur VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY terlebih dahulu.',
-          'error'
-        );
-        return;
-      }
-
       const nextHeroPhoto = (heroUrlInput?.value || '').trim();
       const nextBadgeEnabled = Boolean(heroBadgeEnabledInput?.checked);
       const nextBadge = (heroBadgeInput?.value || '').trim();
@@ -2958,15 +2978,6 @@ function initAdminPage() {
   }
 
   async function persistInfosToCloud(nextInfos, successMessage) {
-    if (!isSupabaseConfigured) {
-      showFormStatus(
-        infoFormAlert,
-        'Supabase belum terhubung. Atur VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY terlebih dahulu.',
-        'error'
-      );
-      return false;
-    }
-
     showFormStatus(infoFormAlert, 'Menyinkronkan informasi beranda ke Supabase...', 'info');
     try {
       await saveHomeMedia(
@@ -3529,7 +3540,7 @@ document.addEventListener('DOMContentLoaded', () => {
   else if (page === 'jimpitan') initJimpitanPage();
   else if (page === 'galeri') void initGaleriPage();
   else if (page === 'cctv') initCctvPage();
-  else if (page === 'login') initLoginPage();
+  else if (page === 'login') void initLoginPage();
   else if (page === 'admin') initAdminPage();
 });
 

@@ -2,6 +2,8 @@ import { createClient } from '@supabase/supabase-js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export const SUPABASE_STORAGE_BUCKET = 'galeri-erte';
+export const SITE_MEDIA_TABLE = 'site_media';
+export const GALLERY_ITEMS_TABLE = 'gallery_items';
 
 const rawSupabaseUrl = String(import.meta.env.VITE_SUPABASE_URL || '').trim();
 const rawSupabaseAnonKey = String(import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
@@ -119,16 +121,7 @@ export function validateSafeMediaUrl(url: unknown): string {
   return '';
 }
 
-function generateRandomHex(bytes = 4): string {
-  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
-    const arr = new Uint8Array(bytes);
-    crypto.getRandomValues(arr);
-    return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
-  }
-  return Math.random().toString(36).slice(2, 10);
-}
-
-function compressImageToBlob(file: File): Promise<{ blob: Blob; contentType: string; ext: string }> {
+function compressImageToBlob(file: File): Promise<{ blob: Blob; contentType: string }> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -141,7 +134,7 @@ function compressImageToBlob(file: File): Promise<{ blob: Blob; contentType: str
         canvas.height = Math.max(1, Math.round(img.height * scale));
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-          resolve({ blob: file, contentType: file.type || 'image/jpeg', ext: 'jpg' });
+          resolve({ blob: file, contentType: file.type || 'image/jpeg' });
           return;
         }
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
@@ -151,7 +144,7 @@ function compressImageToBlob(file: File): Promise<{ blob: Blob; contentType: str
               reject(new Error('Gagal memproses gambar.'));
               return;
             }
-            resolve({ blob, contentType: 'image/jpeg', ext: 'jpg' });
+            resolve({ blob, contentType: 'image/jpeg' });
           },
           'image/jpeg',
           0.84
@@ -165,35 +158,69 @@ function compressImageToBlob(file: File): Promise<{ blob: Blob; contentType: str
   });
 }
 
-function isStorageNotFoundError(message: string): boolean {
-  const lower = message.toLowerCase();
-  return lower.includes('not found') || lower.includes('404') || lower.includes('no such');
+async function apiRequest<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const headers = new Headers(options.headers || {});
+  headers.set('X-Requested-With', 'XMLHttpRequest');
+  if (options.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  const res = await fetch(url, {
+    ...options,
+    headers,
+    credentials: 'include',
+  });
+
+  const payload = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok) {
+    const msg =
+      typeof payload.error === 'string' && payload.error
+        ? payload.error
+        : `Permintaan server gagal (${res.status})`;
+    throw new Error(msg);
+  }
+  return payload as T;
+}
+
+export async function loginAdminSession(username: string, password: string): Promise<boolean> {
+  const data = await apiRequest<{ authenticated?: boolean }>('/api/admin-login', {
+    method: 'POST',
+    body: JSON.stringify({ username, password }),
+  });
+  return Boolean(data.authenticated);
+}
+
+export async function logoutAdminSession(): Promise<void> {
+  await apiRequest<{ authenticated?: boolean }>('/api/admin-logout', {
+    method: 'POST',
+  }).catch(() => undefined);
+}
+
+export async function checkAdminSession(): Promise<boolean> {
+  try {
+    const data = await apiRequest<{ authenticated?: boolean }>('/api/admin-status', {
+      method: 'GET',
+    });
+    return Boolean(data.authenticated);
+  } catch {
+    return false;
+  }
 }
 
 export async function removeStorageObject(storagePath: string): Promise<void> {
-  if (!supabase) return;
   const safePath = sanitizeStoragePath(storagePath);
   if (!safePath) return;
 
-  const { error } = await supabase.storage
-    .from(SUPABASE_STORAGE_BUCKET)
-    .remove([safePath]);
-
-  if (error && !isStorageNotFoundError(String(error.message || ''))) {
-    throw new Error(`Gagal menghapus file dari Supabase Storage: ${error.message}`);
-  }
+  await apiRequest<{ removed: boolean }>('/api/storage-remove', {
+    method: 'POST',
+    body: JSON.stringify({ storagePath: safePath }),
+  });
 }
 
 export async function uploadMediaToBucket(
   file: File,
   folder: 'galeri' | 'beranda' = 'galeri'
 ): Promise<{ publicUrl: string; storagePath: string }> {
-  if (!supabase) {
-    throw new Error(
-      'Supabase belum terhubung. Atur VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY terlebih dahulu.'
-    );
-  }
-
   const mime = String(file.type || '').toLowerCase();
   const isVideo = ALLOWED_VIDEO_MIME.has(mime);
   const isImage = ALLOWED_IMAGE_MIME.has(mime) || mime.startsWith('image/');
@@ -204,7 +231,6 @@ export async function uploadMediaToBucket(
 
   let uploadBody: Blob = file;
   let contentType = mime || 'image/jpeg';
-  let ext = isVideo ? (mime.includes('webm') ? 'webm' : 'mp4') : 'jpg';
 
   if (isVideo) {
     if (file.size > 30 * 1024 * 1024) {
@@ -214,35 +240,55 @@ export async function uploadMediaToBucket(
     const compressed = await compressImageToBlob(file);
     uploadBody = compressed.blob;
     contentType = compressed.contentType;
-    ext = compressed.ext;
   }
 
   const safeFolder = folder === 'beranda' ? 'beranda' : 'galeri';
-  const storagePath = `${safeFolder}/${Date.now()}-${generateRandomHex(5)}.${ext}`;
-
-  const { error: uploadError } = await supabase.storage
-    .from(SUPABASE_STORAGE_BUCKET)
-    .upload(storagePath, uploadBody, {
+  const signed = await apiRequest<{
+    storagePath: string;
+    token: string;
+    signedUrl: string;
+    publicUrl: string;
+    contentType: string;
+  }>('/api/upload-url', {
+    method: 'POST',
+    body: JSON.stringify({
+      folder: safeFolder,
       contentType,
-      cacheControl: '31536000',
-      upsert: false,
+    }),
+  });
+
+  if (supabase && signed.token) {
+    const { error: uploadError } = await supabase.storage
+      .from(SUPABASE_STORAGE_BUCKET)
+      .uploadToSignedUrl(signed.storagePath, signed.token, uploadBody, {
+        contentType: signed.contentType || contentType,
+        cacheControl: '31536000',
+      });
+
+    if (uploadError) {
+      throw new Error(
+        `Gagal mengunggah ke Supabase Storage (${SUPABASE_STORAGE_BUCKET}): ${uploadError.message}`
+      );
+    }
+  } else if (signed.signedUrl) {
+    const putRes = await fetch(signed.signedUrl, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': signed.contentType || contentType,
+        'x-upsert': 'true',
+      },
+      body: uploadBody,
     });
-
-  if (uploadError) {
-    throw new Error(`Gagal mengunggah ke Supabase Storage (${SUPABASE_STORAGE_BUCKET}): ${uploadError.message}`);
-  }
-
-  const { data: publicData } = supabase.storage
-    .from(SUPABASE_STORAGE_BUCKET)
-    .getPublicUrl(storagePath);
-
-  if (!publicData || !publicData.publicUrl) {
-    throw new Error('Gagal mendapatkan URL publik dari Supabase Storage.');
+    if (!putRes.ok) {
+      throw new Error(`Gagal mengunggah file ke Supabase Storage (${putRes.status}).`);
+    }
+  } else {
+    throw new Error('URL unggahan bertanda tangan tidak valid.');
   }
 
   return {
-    publicUrl: publicData.publicUrl,
-    storagePath,
+    publicUrl: signed.publicUrl,
+    storagePath: signed.storagePath,
   };
 }
 
@@ -250,24 +296,32 @@ export async function fetchGalleryItems(): Promise<{
   configured: boolean;
   items: CloudGalleryItem[];
 }> {
-  if (!supabase) {
-    return { configured: false, items: [] };
+  if (supabase) {
+    const { data, error } = await supabase
+      .from(GALLERY_ITEMS_TABLE)
+      .select('id, title, type, category, date, url, poster, storage_path, created_at')
+      .order('date', { ascending: false })
+      .order('created_at', { ascending: false });
+
+    if (!error) {
+      return {
+        configured: true,
+        items: (Array.isArray(data) ? data : []).map((r) => mapDbRow(r as GalleryDbRow)),
+      };
+    }
+
+    try {
+      return await apiRequest<{ configured: boolean; items: CloudGalleryItem[] }>('/api/gallery', {
+        method: 'GET',
+      });
+    } catch {
+      throw new Error(`Gagal mengambil data galeri dari Supabase: ${error.message}`);
+    }
   }
 
-  const { data, error } = await supabase
-    .from('gallery_items')
-    .select('id, title, type, category, date, url, poster, storage_path, created_at')
-    .order('date', { ascending: false })
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    throw new Error(`Gagal mengambil data galeri dari Supabase: ${error.message}`);
-  }
-
-  return {
-    configured: true,
-    items: (Array.isArray(data) ? data : []).map((r) => mapDbRow(r as GalleryDbRow)),
-  };
+  return await apiRequest<{ configured: boolean; items: CloudGalleryItem[] }>('/api/gallery', {
+    method: 'GET',
+  });
 }
 
 export async function createGalleryItem(input: {
@@ -279,10 +333,6 @@ export async function createGalleryItem(input: {
   poster?: string;
   storagePath?: string;
 }): Promise<CloudGalleryItem> {
-  if (!supabase) {
-    throw new Error('Supabase belum dikonfigurasi (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).');
-  }
-
   const safeUrl = validateSafeMediaUrl(input.url);
   if (!safeUrl) {
     throw new Error('URL foto/video tidak valid. Unggah file ke Supabase Storage atau gunakan URL HTTPS.');
@@ -292,33 +342,20 @@ export async function createGalleryItem(input: {
     throw new Error('Nama kegiatan wajib diisi.');
   }
 
-  const now = new Date().toISOString();
-  const id = `gal-${Date.now()}-${generateRandomHex(3)}`;
-  const storagePath =
-    sanitizeStoragePath(input.storagePath) || extractStoragePathFromPublicUrl(safeUrl);
-
-  const { data, error } = await supabase
-    .from('gallery_items')
-    .insert({
-      id,
+  const res = await apiRequest<{ item: CloudGalleryItem }>('/api/gallery', {
+    method: 'POST',
+    body: JSON.stringify({
       title,
       type: input.type === 'video' ? 'video' : 'photo',
       category: String(input.category || '').trim().slice(0, 100),
-      date: input.date || now.slice(0, 10),
+      date: input.date,
       url: safeUrl,
       poster: input.poster ? validateSafeMediaUrl(input.poster) : '',
-      storage_path: storagePath,
-      created_at: now,
-      updated_at: now,
-    })
-    .select('id, title, type, category, date, url, poster, storage_path')
-    .single();
+      storagePath: sanitizeStoragePath(input.storagePath) || extractStoragePathFromPublicUrl(safeUrl),
+    }),
+  });
 
-  if (error || !data) {
-    throw new Error(`Gagal menyimpan foto ke database Supabase: ${error?.message || 'Unknown error'}`);
-  }
-
-  return mapDbRow(data as GalleryDbRow);
+  return res.item;
 }
 
 export async function updateGalleryItem(
@@ -335,10 +372,6 @@ export async function updateGalleryItem(
   previousStoragePath = '',
   previousUrl = ''
 ): Promise<CloudGalleryItem> {
-  if (!supabase) {
-    throw new Error('Supabase belum dikonfigurasi.');
-  }
-
   const safeUrl = validateSafeMediaUrl(input.url);
   if (!safeUrl) {
     throw new Error('URL foto/video tidak valid.');
@@ -348,36 +381,23 @@ export async function updateGalleryItem(
     throw new Error('Nama kegiatan wajib diisi.');
   }
 
-  const nextStoragePath =
-    sanitizeStoragePath(input.storagePath) || extractStoragePathFromPublicUrl(safeUrl);
-  const oldStoragePath =
-    sanitizeStoragePath(previousStoragePath) || extractStoragePathFromPublicUrl(previousUrl);
-
-  const { data, error } = await supabase
-    .from('gallery_items')
-    .update({
+  const res = await apiRequest<{ item: CloudGalleryItem }>('/api/gallery', {
+    method: 'PUT',
+    body: JSON.stringify({
+      id: input.id,
       title,
       type: input.type === 'video' ? 'video' : 'photo',
       category: String(input.category || '').trim().slice(0, 100),
       date: input.date,
       url: safeUrl,
       poster: input.poster ? validateSafeMediaUrl(input.poster) : '',
-      storage_path: nextStoragePath,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', input.id)
-    .select('id, title, type, category, date, url, poster, storage_path')
-    .single();
+      storagePath: sanitizeStoragePath(input.storagePath) || extractStoragePathFromPublicUrl(safeUrl),
+      previousStoragePath: sanitizeStoragePath(previousStoragePath),
+      previousUrl: validateSafeMediaUrl(previousUrl),
+    }),
+  });
 
-  if (error || !data) {
-    throw new Error(`Gagal memperbarui foto di Supabase: ${error?.message || 'Unknown error'}`);
-  }
-
-  if (oldStoragePath && oldStoragePath !== nextStoragePath) {
-    await removeStorageObject(oldStoragePath).catch(() => undefined);
-  }
-
-  return mapDbRow(data as GalleryDbRow);
+  return res.item;
 }
 
 export async function deleteGalleryItem(
@@ -385,37 +405,14 @@ export async function deleteGalleryItem(
   knownStoragePath = '',
   knownUrl = ''
 ): Promise<void> {
-  if (!supabase) {
-    throw new Error('Supabase belum dikonfigurasi.');
-  }
-
-  let storagePath =
-    sanitizeStoragePath(knownStoragePath) || extractStoragePathFromPublicUrl(knownUrl);
-
-  if (!storagePath) {
-    const { data: row, error: lookupError } = await supabase
-      .from('gallery_items')
-      .select('storage_path, url')
-      .eq('id', id)
-      .maybeSingle();
-
-    if (lookupError) {
-      throw new Error(`Gagal memeriksa data foto di Supabase: ${lookupError.message}`);
-    }
-    const typedRow = row as { storage_path?: string; url?: string } | null;
-    storagePath =
-      sanitizeStoragePath(typedRow?.storage_path) ||
-      extractStoragePathFromPublicUrl(typedRow?.url);
-  }
-
-  if (storagePath) {
-    await removeStorageObject(storagePath);
-  }
-
-  const { error } = await supabase.from('gallery_items').delete().eq('id', id);
-  if (error) {
-    throw new Error(`Gagal menghapus data foto dari Supabase: ${error.message}`);
-  }
+  await apiRequest<{ deleted: boolean }>('/api/gallery', {
+    method: 'DELETE',
+    body: JSON.stringify({
+      id,
+      storagePath: sanitizeStoragePath(knownStoragePath),
+      url: validateSafeMediaUrl(knownUrl),
+    }),
+  });
 }
 
 function sanitizeHomeInfos(rawInfos: unknown): CloudHomeInfoItem[] | undefined {
@@ -433,169 +430,81 @@ function sanitizeHomeInfos(rawInfos: unknown): CloudHomeInfoItem[] | undefined {
     .filter((it) => Boolean(it.title || it.body));
 }
 
-const HOME_MEDIA_TABLES = ['siste_media', 'site_media'] as const;
-type HomeMediaTable = (typeof HOME_MEDIA_TABLES)[number];
-let activeHomeMediaTable: HomeMediaTable = 'siste_media';
-
-function isMissingTableError(error: { code?: string; message?: string } | null): boolean {
-  if (!error) return false;
-  const code = String(error.code || '');
-  const msg = String(error.message || '').toLowerCase();
-  return (
-    code === 'PGRST205' ||
-    code === '42P01' ||
-    msg.includes('could not find the table') ||
-    msg.includes('does not exist')
-  );
-}
-
 export async function fetchHomeMedia(): Promise<{
   configured: boolean;
   home: CloudHomeMedia | null;
 }> {
-  if (!supabase) {
-    return { configured: false, home: null };
-  }
-
-  const orderedTables: HomeMediaTable[] = [
-    activeHomeMediaTable,
-    ...HOME_MEDIA_TABLES.filter((t) => t !== activeHomeMediaTable),
-  ];
-
-  let rowData: { payload?: unknown; storage_path?: string | null } | null = null;
-  let lastError: { code?: string; message?: string } | null = null;
-
-  for (const table of orderedTables) {
+  if (supabase) {
     const { data, error } = await supabase
-      .from(table)
+      .from(SITE_MEDIA_TABLE)
       .select('payload, storage_path')
       .eq('key', 'home_hero')
       .maybeSingle();
 
     if (!error) {
-      activeHomeMediaTable = table;
-      rowData = data;
-      lastError = null;
-      break;
+      if (!data) {
+        return { configured: true, home: null };
+      }
+
+      const payload = (data.payload || {}) as Record<string, unknown>;
+      const heroPhoto = validateSafeMediaUrl(payload.heroPhoto);
+      return {
+        configured: true,
+        home: {
+          heroPhoto,
+          heroTitle: String(payload.heroTitle || '').trim(),
+          welcomeQuote: String(payload.welcomeQuote || '').trim(),
+          heroBadge: String(payload.heroBadge || '').trim(),
+          heroBadgeEnabled: Boolean(payload.heroBadgeEnabled),
+          headerTitle: String(payload.headerTitle || '').trim() || undefined,
+          infos: sanitizeHomeInfos(payload.infos),
+          storagePath:
+            sanitizeStoragePath(data.storage_path) || extractStoragePathFromPublicUrl(heroPhoto),
+        },
+      };
     }
 
-    lastError = error;
-    if (!isMissingTableError(error)) {
+    try {
+      return await apiRequest<{ configured: boolean; home: CloudHomeMedia | null }>(
+        '/api/home-media',
+        { method: 'GET' }
+      );
+    } catch {
       throw new Error(`Gagal mengambil pengaturan beranda dari Supabase: ${error.message}`);
     }
   }
 
-  if (lastError) {
-    throw new Error(`Gagal mengambil pengaturan beranda dari Supabase: ${lastError.message || 'Tabel tidak ditemukan'}`);
-  }
-
-  if (!rowData) {
-    return { configured: true, home: null };
-  }
-
-  const payload = (rowData.payload || {}) as Record<string, unknown>;
-  const heroPhoto = validateSafeMediaUrl(payload.heroPhoto);
-  return {
-    configured: true,
-    home: {
-      heroPhoto,
-      heroTitle: String(payload.heroTitle || '').trim(),
-      welcomeQuote: String(payload.welcomeQuote || '').trim(),
-      heroBadge: String(payload.heroBadge || '').trim(),
-      heroBadgeEnabled: Boolean(payload.heroBadgeEnabled),
-      headerTitle: String(payload.headerTitle || '').trim() || undefined,
-      infos: sanitizeHomeInfos(payload.infos),
-      storagePath:
-        sanitizeStoragePath(rowData.storage_path) || extractStoragePathFromPublicUrl(heroPhoto),
-    },
-  };
+  return await apiRequest<{ configured: boolean; home: CloudHomeMedia | null }>('/api/home-media', {
+    method: 'GET',
+  });
 }
 
 export async function saveHomeMedia(
   input: Omit<CloudHomeMedia, 'storagePath'> & { storagePath?: string },
   previousStoragePath = ''
 ): Promise<CloudHomeMedia> {
-  if (!supabase) {
-    throw new Error('Supabase belum dikonfigurasi (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).');
-  }
-
   const safeHeroPhoto = validateSafeMediaUrl(input.heroPhoto);
   if (!safeHeroPhoto) {
     throw new Error('URL foto utama tidak valid. Unggah gambar atau gunakan URL HTTPS.');
   }
 
-  const nextStoragePath =
-    sanitizeStoragePath(input.storagePath) || extractStoragePathFromPublicUrl(safeHeroPhoto);
-  const oldStoragePath = sanitizeStoragePath(previousStoragePath);
+  const res = await apiRequest<{ home: CloudHomeMedia }>('/api/home-media', {
+    method: 'PUT',
+    body: JSON.stringify({
+      heroPhoto: safeHeroPhoto,
+      heroTitle: String(input.heroTitle || 'LIKASAN RT 07 RW 03').trim().slice(0, 120),
+      welcomeQuote: String(input.welcomeQuote || '').trim().slice(0, 300),
+      heroBadge: String(input.heroBadge || '').trim().slice(0, 60),
+      heroBadgeEnabled: Boolean(input.heroBadgeEnabled),
+      headerTitle: input.headerTitle,
+      infos: input.infos,
+      storagePath:
+        sanitizeStoragePath(input.storagePath) || extractStoragePathFromPublicUrl(safeHeroPhoto),
+      previousStoragePath: sanitizeStoragePath(previousStoragePath),
+    }),
+  });
 
-  let mergedInfos = sanitizeHomeInfos(input.infos);
-  if (mergedInfos === undefined) {
-    const existingRes = await fetchHomeMedia().catch(() => null);
-    mergedInfos = existingRes?.home?.infos;
-  }
-
-  const payload: Record<string, unknown> = {
-    heroPhoto: safeHeroPhoto,
-    heroTitle: String(input.heroTitle || 'LIKASAN RT 07 RW 03').trim().slice(0, 120),
-    welcomeQuote: String(input.welcomeQuote || '').trim().slice(0, 300),
-    heroBadge: String(input.heroBadge || '').trim().slice(0, 60),
-    heroBadgeEnabled: Boolean(input.heroBadgeEnabled),
-  };
-
-  if (input.headerTitle) {
-    payload.headerTitle = String(input.headerTitle).trim().slice(0, 120);
-  }
-  if (mergedInfos !== undefined) {
-    payload.infos = mergedInfos;
-  }
-
-  const orderedTables: HomeMediaTable[] = [
-    activeHomeMediaTable,
-    ...HOME_MEDIA_TABLES.filter((t) => t !== activeHomeMediaTable),
-  ];
-
-  let lastError: { code?: string; message?: string } | null = null;
-  for (const table of orderedTables) {
-    const { error } = await supabase.from(table).upsert(
-      {
-        key: 'home_hero',
-        payload,
-        storage_path: nextStoragePath,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'key' }
-    );
-
-    if (!error) {
-      activeHomeMediaTable = table;
-      lastError = null;
-      break;
-    }
-
-    lastError = error;
-    if (!isMissingTableError(error)) {
-      throw new Error(`Gagal menyimpan pengaturan beranda ke Supabase: ${error.message}`);
-    }
-  }
-
-  if (lastError) {
-    throw new Error(`Gagal menyimpan pengaturan beranda ke Supabase: ${lastError.message || 'Tabel tidak ditemukan'}`);
-  }
-
-  if (oldStoragePath && oldStoragePath !== nextStoragePath) {
-    await removeStorageObject(oldStoragePath).catch(() => undefined);
-  }
-
-  return {
-    heroPhoto: safeHeroPhoto,
-    heroTitle: String(payload.heroTitle),
-    welcomeQuote: String(payload.welcomeQuote),
-    heroBadge: String(payload.heroBadge),
-    heroBadgeEnabled: Boolean(payload.heroBadgeEnabled),
-    headerTitle: input.headerTitle,
-    infos: mergedInfos,
-    storagePath: nextStoragePath,
-  };
+  return res.home;
 }
 
 export function subscribeGalleryRealtime(channelName: string, onChange: () => void): (() => void) | null {
@@ -604,7 +513,7 @@ export function subscribeGalleryRealtime(channelName: string, onChange: () => vo
     .channel(channelName)
     .on(
       'postgres_changes',
-      { event: '*', schema: 'public', table: 'gallery_items' },
+      { event: '*', schema: 'public', table: GALLERY_ITEMS_TABLE },
       () => {
         onChange();
       }
@@ -622,14 +531,7 @@ export function subscribeHomeMediaRealtime(channelName: string, onChange: () => 
     .channel(channelName)
     .on(
       'postgres_changes',
-      { event: '*', schema: 'public', table: 'siste_media', filter: 'key=eq.home_hero' },
-      () => {
-        onChange();
-      }
-    )
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'site_media', filter: 'key=eq.home_hero' },
+      { event: '*', schema: 'public', table: SITE_MEDIA_TABLE, filter: 'key=eq.home_hero' },
       () => {
         onChange();
       }
