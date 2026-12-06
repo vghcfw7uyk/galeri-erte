@@ -23,7 +23,7 @@ create index if not exists idx_gallery_items_date
   on public.gallery_items (date desc, created_at desc);
 
 -- 2. Tabel Pengaturan Media Beranda (sinkronisasi foto utama antarperangkat)
-create table if not exists public.site_media (
+create table if not exists public.siste_media (
   key text primary key check (key in ('home_hero')),
   payload jsonb not null default '{}'::jsonb,
   storage_path text not null default '' check (
@@ -34,7 +34,7 @@ create table if not exists public.site_media (
 
 -- 3. Aktifkan Row Level Security (RLS)
 alter table public.gallery_items enable row level security;
-alter table public.site_media enable row level security;
+alter table public.siste_media enable row level security;
 
 -- Kebijakan Baca Publik: semua pengunjung (tanpa login) dapat melihat foto
 drop policy if exists "Public read gallery_items" on public.gallery_items;
@@ -44,9 +44,9 @@ create policy "Public read gallery_items"
   to anon, authenticated
   using (true);
 
-drop policy if exists "Public read site_media" on public.site_media;
-create policy "Public read site_media"
-  on public.site_media
+drop policy if exists "Public read siste_media" on public.siste_media;
+create policy "Public read siste_media"
+  on public.siste_media
   for select
   to anon, authenticated
   using (true);
@@ -84,9 +84,9 @@ create policy "Delete gallery_items"
   to anon, authenticated
   using (true);
 
-drop policy if exists "Validated upsert site_media" on public.site_media;
-create policy "Validated upsert site_media"
-  on public.site_media
+drop policy if exists "Validated upsert siste_media" on public.siste_media;
+create policy "Validated upsert siste_media"
+  on public.siste_media
   for insert
   to anon, authenticated
   with check (
@@ -96,9 +96,9 @@ create policy "Validated upsert site_media"
     and (storage_path = '' or storage_path ~ '^(galeri|beranda)/[a-zA-Z0-9._-]+$')
   );
 
-drop policy if exists "Validated update site_media" on public.site_media;
-create policy "Validated update site_media"
-  on public.site_media
+drop policy if exists "Validated update siste_media" on public.siste_media;
+create policy "Validated update siste_media"
+  on public.siste_media
   for update
   to anon, authenticated
   using (key = 'home_hero')
@@ -181,9 +181,9 @@ begin
     select 1 from pg_publication_tables
     where pubname = 'supabase_realtime'
       and schemaname = 'public'
-      and tablename = 'site_media'
+      and tablename = 'siste_media'
   ) then
-    alter publication supabase_realtime add table public.site_media;
+    alter publication supabase_realtime add table public.siste_media;
   end if;
 end $$;
 

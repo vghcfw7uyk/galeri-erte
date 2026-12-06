@@ -433,6 +433,22 @@ function sanitizeHomeInfos(rawInfos: unknown): CloudHomeInfoItem[] | undefined {
     .filter((it) => Boolean(it.title || it.body));
 }
 
+const HOME_MEDIA_TABLES = ['siste_media', 'site_media'] as const;
+type HomeMediaTable = (typeof HOME_MEDIA_TABLES)[number];
+let activeHomeMediaTable: HomeMediaTable = 'siste_media';
+
+function isMissingTableError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  const code = String(error.code || '');
+  const msg = String(error.message || '').toLowerCase();
+  return (
+    code === 'PGRST205' ||
+    code === '42P01' ||
+    msg.includes('could not find the table') ||
+    msg.includes('does not exist')
+  );
+}
+
 export async function fetchHomeMedia(): Promise<{
   configured: boolean;
   home: CloudHomeMedia | null;
@@ -441,21 +457,43 @@ export async function fetchHomeMedia(): Promise<{
     return { configured: false, home: null };
   }
 
-  const { data, error } = await supabase
-    .from('site_media')
-    .select('payload, storage_path')
-    .eq('key', 'home_hero')
-    .maybeSingle();
+  const orderedTables: HomeMediaTable[] = [
+    activeHomeMediaTable,
+    ...HOME_MEDIA_TABLES.filter((t) => t !== activeHomeMediaTable),
+  ];
 
-  if (error) {
-    throw new Error(`Gagal mengambil pengaturan beranda dari Supabase: ${error.message}`);
+  let rowData: { payload?: unknown; storage_path?: string | null } | null = null;
+  let lastError: { code?: string; message?: string } | null = null;
+
+  for (const table of orderedTables) {
+    const { data, error } = await supabase
+      .from(table)
+      .select('payload, storage_path')
+      .eq('key', 'home_hero')
+      .maybeSingle();
+
+    if (!error) {
+      activeHomeMediaTable = table;
+      rowData = data;
+      lastError = null;
+      break;
+    }
+
+    lastError = error;
+    if (!isMissingTableError(error)) {
+      throw new Error(`Gagal mengambil pengaturan beranda dari Supabase: ${error.message}`);
+    }
   }
 
-  if (!data) {
+  if (lastError) {
+    throw new Error(`Gagal mengambil pengaturan beranda dari Supabase: ${lastError.message || 'Tabel tidak ditemukan'}`);
+  }
+
+  if (!rowData) {
     return { configured: true, home: null };
   }
 
-  const payload = (data.payload || {}) as Record<string, unknown>;
+  const payload = (rowData.payload || {}) as Record<string, unknown>;
   const heroPhoto = validateSafeMediaUrl(payload.heroPhoto);
   return {
     configured: true,
@@ -468,7 +506,7 @@ export async function fetchHomeMedia(): Promise<{
       headerTitle: String(payload.headerTitle || '').trim() || undefined,
       infos: sanitizeHomeInfos(payload.infos),
       storagePath:
-        sanitizeStoragePath(data.storage_path) || extractStoragePathFromPublicUrl(heroPhoto),
+        sanitizeStoragePath(rowData.storage_path) || extractStoragePathFromPublicUrl(heroPhoto),
     },
   };
 }
@@ -511,18 +549,37 @@ export async function saveHomeMedia(
     payload.infos = mergedInfos;
   }
 
-  const { error } = await supabase.from('site_media').upsert(
-    {
-      key: 'home_hero',
-      payload,
-      storage_path: nextStoragePath,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'key' }
-  );
+  const orderedTables: HomeMediaTable[] = [
+    activeHomeMediaTable,
+    ...HOME_MEDIA_TABLES.filter((t) => t !== activeHomeMediaTable),
+  ];
 
-  if (error) {
-    throw new Error(`Gagal menyimpan pengaturan beranda ke Supabase: ${error.message}`);
+  let lastError: { code?: string; message?: string } | null = null;
+  for (const table of orderedTables) {
+    const { error } = await supabase.from(table).upsert(
+      {
+        key: 'home_hero',
+        payload,
+        storage_path: nextStoragePath,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'key' }
+    );
+
+    if (!error) {
+      activeHomeMediaTable = table;
+      lastError = null;
+      break;
+    }
+
+    lastError = error;
+    if (!isMissingTableError(error)) {
+      throw new Error(`Gagal menyimpan pengaturan beranda ke Supabase: ${error.message}`);
+    }
+  }
+
+  if (lastError) {
+    throw new Error(`Gagal menyimpan pengaturan beranda ke Supabase: ${lastError.message || 'Tabel tidak ditemukan'}`);
   }
 
   if (oldStoragePath && oldStoragePath !== nextStoragePath) {
@@ -563,6 +620,13 @@ export function subscribeHomeMediaRealtime(channelName: string, onChange: () => 
   if (!supabase) return null;
   const channel = supabase
     .channel(channelName)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'siste_media', filter: 'key=eq.home_hero' },
+      () => {
+        onChange();
+      }
+    )
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'site_media', filter: 'key=eq.home_hero' },
