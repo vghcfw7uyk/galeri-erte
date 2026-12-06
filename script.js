@@ -9,6 +9,7 @@ import {
   fetchGalleryItems,
   fetchHomeMedia,
   isSupabaseConfigured,
+  removeStorageObject,
   saveHomeMedia,
   subscribeGalleryRealtime,
   subscribeHomeMediaRealtime,
@@ -17,7 +18,6 @@ import {
 } from './src/lib/supabaseClient.ts';
 
 const STORAGE_KEY = 'galeri_erte_rt07_data_v1';
-const HERO_PHOTO_KEY = 'galeri_erte_rt07_hero_photo_v1';
 const SESSION_KEY = 'galeri_erte_rt07_session';
 
 function isLoggedIn() {
@@ -286,24 +286,26 @@ function getDefaultData() {
   };
 }
 
+function buildLocalPersistPayload(data) {
+  return {
+    struktur: data.struktur,
+    jimpitan: data.jimpitan,
+    cctv: data.cctv,
+  };
+}
+
 function loadData() {
+  const defaults = getDefaultData();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      const defaults = getDefaultData();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(defaults));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(buildLocalPersistPayload(defaults)));
       return defaults;
     }
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') {
       throw new Error('Invalid store');
     }
-    const defaults = getDefaultData();
-    const rawHome = parsed.home || {};
-    const migratedQuote =
-      rawHome.welcomeQuote === 'AYO ciptakan kedamaian kerukunan dan kekompakan LUR!!'
-        ? defaults.home.welcomeQuote
-        : rawHome.welcomeQuote || defaults.home.welcomeQuote;
     const rawStruktur = parsed.struktur || defaults.struktur;
     const isOldPlaceholderStruktur =
       Array.isArray(rawStruktur.members) &&
@@ -313,46 +315,16 @@ function loadData() {
       rawJimpitan.saldoAwal === 1250000 &&
       Array.isArray(rawJimpitan.transactions) &&
       rawJimpitan.transactions.some((t) => t.id === 'tx-1');
-    const migratedHeaderTitle =
-      !rawHome.headerTitle || rawHome.headerTitle === 'Selamat Datang di Website RT 07 RW 03'
-        ? defaults.home.headerTitle
-        : rawHome.headerTitle;
-    let mirrorHero = '';
-    try {
-      mirrorHero = localStorage.getItem(HERO_PHOTO_KEY) || '';
-    } catch {
-      mirrorHero = '';
-    }
-    const parsedHomeHeroPhoto =
-      typeof rawHome.heroPhoto === 'string' && !rawHome.heroPhoto.startsWith('data:')
-        ? rawHome.heroPhoto
-        : '';
     return {
-      home: {
-        headerTitle: migratedHeaderTitle,
-        headerSubtitle: rawHome.headerSubtitle || defaults.home.headerSubtitle,
-        heroPhoto: parsedHomeHeroPhoto || mirrorHero || defaults.home.heroPhoto,
-        heroBadgeEnabled: Boolean(rawHome.heroBadgeEnabled),
-        heroBadge: rawHome.heroBadge ?? defaults.home.heroBadge,
-        heroTitle: rawHome.heroTitle || defaults.home.heroTitle,
-        welcomeQuote: migratedQuote,
-        infos: Array.isArray(rawHome.infos) ? rawHome.infos : defaults.home.infos
-      },
+      home: defaults.home,
       struktur: isOldPlaceholderStruktur ? defaults.struktur : rawStruktur,
       jimpitan: isOldPlaceholderJimpitan ? defaults.jimpitan : rawJimpitan,
-      galeri: defaults.galeri,
+      galeri: [],
       cctv: parsed.cctv || defaults.cctv
     };
   } catch {
-    const defaults = getDefaultData();
     try {
-      const mirrorHero = localStorage.getItem(HERO_PHOTO_KEY);
-      if (mirrorHero && !mirrorHero.startsWith('data:')) {
-        defaults.home.heroPhoto = mirrorHero;
-      }
-      const persistPayload = { ...defaults };
-      delete persistPayload.galeri;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(persistPayload));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(buildLocalPersistPayload(defaults)));
     } catch {
       // Ignore storage quota issues on fallback
     }
@@ -362,32 +334,10 @@ function loadData() {
 
 function saveData(data) {
   try {
-    const cleanHeroPhoto =
-      data && data.home && typeof data.home.heroPhoto === 'string' && !data.home.heroPhoto.startsWith('data:')
-        ? data.home.heroPhoto
-        : '';
-    if (cleanHeroPhoto) {
-      try {
-        localStorage.setItem(HERO_PHOTO_KEY, cleanHeroPhoto);
-      } catch {
-        // Ignore hero mirror issues
-      }
-    }
-    const payloadToSave = {
-      home: data.home
-        ? {
-            ...data.home,
-            heroPhoto: cleanHeroPhoto || getDefaultData().home.heroPhoto,
-          }
-        : undefined,
-      struktur: data.struktur,
-      jimpitan: data.jimpitan,
-      cctv: data.cctv,
-    };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(payloadToSave));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(buildLocalPersistPayload(data)));
     return true;
   } catch {
-    showToast('Penyimpanan browser penuh. Hapus cache atau gunakan URL cloud.');
+    showToast('Penyimpanan browser penuh. Hapus cache browser terlebih dahulu.');
     return false;
   }
 }
@@ -466,37 +416,6 @@ function showToast(message) {
   toast._hideTimer = window.setTimeout(() => {
     toast.classList.remove('is-visible');
   }, 2600);
-}
-
-function compressImageFile(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const maxW = 1080;
-        const scale = img.width > maxW ? maxW / img.width : 1;
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(String(reader.result));
-          return;
-        }
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        let compressed = canvas.toDataURL('image/jpeg', 0.75);
-        if (compressed.length > 420000) {
-          compressed = canvas.toDataURL('image/jpeg', 0.58);
-        }
-        resolve(compressed);
-      };
-      img.onerror = () => reject(new Error('Gagal membaca gambar'));
-      img.src = String(reader.result);
-    };
-    reader.onerror = () => reject(new Error('Gagal membaca file'));
-    reader.readAsDataURL(file);
-  });
 }
 
 /* ==========================================================================
@@ -595,73 +514,128 @@ function applyHomeHeroToDom(homeObj) {
 }
 
 function initHomePage() {
-  const data = loadData();
+  const defaults = getDefaultData();
+  let currentHome = { ...defaults.home };
   const infoContainer = document.getElementById('infoLingkunganContainer');
+  const heroLoadingIndicator = document.getElementById('heroLoadingIndicator');
+  const homeCloudErrorBox = document.getElementById('homeCloudErrorBox');
+  const homeCloudErrorText = document.getElementById('homeCloudErrorText');
+  const homeCloudRetryBtn = document.getElementById('homeCloudRetryBtn');
 
-  applyHomeHeroToDom(data.home);
-
-  if (infoContainer) {
-    const infos = Array.isArray(data.home.infos) ? data.home.infos : [];
+  function renderHomeInfos(infosList) {
+    if (!infoContainer) return;
+    const infos = Array.isArray(infosList) ? infosList : [];
     if (infos.length === 0) {
       infoContainer.innerHTML = '<div class="empty-state">Belum ada informasi terbaru.</div>';
-    } else {
-      const sorted = [...infos].sort((a, b) => String(b.date).localeCompare(String(a.date)));
-      infoContainer.innerHTML = `
-        <div class="info-grid">
-          ${sorted
-            .map(
-              (item) => `
-            <article class="card info-card">
-              <div class="info-meta">${escapeHtml(item.category)} &middot; ${escapeHtml(formatDateId(item.date))}</div>
-              <h3 class="info-title">${escapeHtml(item.title)}</h3>
-              <p class="info-body">${escapeHtml(item.body)}</p>
-            </article>
-          `
-            )
-            .join('')}
-        </div>
-      `;
+      return;
+    }
+    const sorted = [...infos].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    infoContainer.innerHTML = `
+      <div class="info-grid">
+        ${sorted
+          .map(
+            (item) => `
+          <article class="card info-card">
+            <div class="info-meta">${escapeHtml(item.category)} &middot; ${escapeHtml(formatDateId(item.date))}</div>
+            <h3 class="info-title">${escapeHtml(item.title)}</h3>
+            <p class="info-body">${escapeHtml(item.body)}</p>
+          </article>
+        `
+          )
+          .join('')}
+      </div>
+    `;
+  }
+
+  function setHomeLoading(loading) {
+    if (heroLoadingIndicator) {
+      heroLoadingIndicator.hidden = !loading;
     }
   }
 
-  async function syncHomeMediaFromCloud() {
+  function setHomeError(message) {
+    if (!homeCloudErrorBox || !homeCloudErrorText) return;
+    if (!message) {
+      homeCloudErrorBox.hidden = true;
+      homeCloudErrorText.textContent = '';
+      return;
+    }
+    homeCloudErrorText.textContent = message;
+    homeCloudErrorBox.hidden = false;
+  }
+
+  applyHomeHeroToDom(currentHome);
+  renderHomeInfos(currentHome.infos);
+
+  let isFetchingHome = false;
+
+  async function syncHomeMediaFromCloud(showLoadingIndicator = false) {
+    if (isFetchingHome) return;
+    isFetchingHome = true;
+    if (showLoadingIndicator) setHomeLoading(true);
+    setHomeError('');
+
     try {
       const res = await fetchHomeMedia();
-      if (res && res.configured && res.home && res.home.heroPhoto) {
-        const mergedHome = {
-          ...data.home,
-          heroPhoto: res.home.heroPhoto,
-          heroTitle: res.home.heroTitle || data.home.heroTitle,
-          welcomeQuote: res.home.welcomeQuote || data.home.welcomeQuote,
-          heroBadge: res.home.heroBadge ?? data.home.heroBadge,
-          heroBadgeEnabled: Boolean(res.home.heroBadgeEnabled),
-        };
-        data.home = mergedHome;
-        saveData(data);
-        applyHomeHeroToDom(mergedHome);
+      if (!res || !res.configured) {
+        setHomeError('Koneksi Supabase belum dikonfigurasi (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).');
+        return;
       }
-    } catch {
-      // Abaikan jika Supabase belum terhubung
+
+      if (res.home) {
+        currentHome = {
+          ...defaults.home,
+          headerTitle: res.home.headerTitle || defaults.home.headerTitle,
+          heroPhoto: res.home.heroPhoto || defaults.home.heroPhoto,
+          heroTitle: res.home.heroTitle || defaults.home.heroTitle,
+          welcomeQuote: res.home.welcomeQuote || defaults.home.welcomeQuote,
+          heroBadge: res.home.heroBadge ?? defaults.home.heroBadge,
+          heroBadgeEnabled: Boolean(res.home.heroBadgeEnabled),
+          infos: Array.isArray(res.home.infos) ? res.home.infos : defaults.home.infos,
+        };
+      } else {
+        currentHome = { ...defaults.home };
+      }
+
+      applyHomeHeroToDom(currentHome);
+      renderHomeInfos(currentHome.infos);
+    } catch (err) {
+      setHomeError(err?.message || 'Gagal menyinkronkan pengaturan beranda dari Supabase.');
+    } finally {
+      isFetchingHome = false;
+      setHomeLoading(false);
     }
   }
 
-  void syncHomeMediaFromCloud();
+  if (homeCloudRetryBtn && !homeCloudRetryBtn.dataset.bound) {
+    homeCloudRetryBtn.dataset.bound = '1';
+    homeCloudRetryBtn.addEventListener('click', () => {
+      void syncHomeMediaFromCloud(true);
+    });
+  }
+
+  void syncHomeMediaFromCloud(true);
   subscribeHomeMediaRealtime('galeri-erte-home-sync', () => {
-    void syncHomeMediaFromCloud();
+    void syncHomeMediaFromCloud(false);
   });
 
   if (!window.__erteHomeSyncBound) {
     window.__erteHomeSyncBound = true;
     window.addEventListener('focus', () => {
       if (document.body.getAttribute('data-page') === 'home') {
-        void syncHomeMediaFromCloud();
+        void syncHomeMediaFromCloud(false);
       }
     });
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && document.body.getAttribute('data-page') === 'home') {
-        void syncHomeMediaFromCloud();
+        void syncHomeMediaFromCloud(false);
       }
     });
+    window.setInterval(() => {
+      if (!document.hidden && document.body.getAttribute('data-page') === 'home') {
+        void syncHomeMediaFromCloud(false);
+      }
+    }, 15000);
   }
 }
 
@@ -1008,6 +982,7 @@ function initJimpitanPage() {
 async function initGaleriPage() {
   let allItems = [];
   let isLoadingCloud = true;
+  let cloudError = '';
 
   const searchInput = document.getElementById('gallerySearchInput');
   const searchClearBtn = document.getElementById('gallerySearchClearBtn');
@@ -1046,7 +1021,11 @@ async function initGaleriPage() {
   function updateStatsLine() {
     if (!statsLine) return;
     if (isLoadingCloud) {
-      statsLine.textContent = 'Memuat dokumentasi dari cloud...';
+      statsLine.textContent = 'Memuat dokumentasi dari Supabase...';
+      return;
+    }
+    if (cloudError && allItems.length === 0) {
+      statsLine.textContent = 'Gagal memuat galeri dari Supabase';
       return;
     }
     const photoCount = allItems.filter((item) => item.type !== 'video').length;
@@ -1057,8 +1036,28 @@ async function initGaleriPage() {
   function renderGrid() {
     if (!gridContainer) return;
     if (isLoadingCloud && allItems.length === 0) {
-      gridContainer.innerHTML =
-        '<div class="empty-state">Memuat galeri foto dan video warga...</div>';
+      gridContainer.innerHTML = `
+        <div class="empty-state cloud-loading-state" role="status" aria-live="polite">
+          <span class="cloud-spinner" aria-hidden="true"></span>
+          <span>Memuat galeri foto dan video warga dari Supabase...</span>
+        </div>
+      `;
+      return;
+    }
+
+    if (cloudError && allItems.length === 0) {
+      gridContainer.innerHTML = `
+        <div class="empty-state cloud-error-state" role="alert">
+          <p>${escapeHtml(cloudError)}</p>
+          <button type="button" class="btn btn-outline btn-sm" id="galleryRetryBtn">Coba Lagi</button>
+        </div>
+      `;
+      const retryBtn = document.getElementById('galleryRetryBtn');
+      if (retryBtn) {
+        retryBtn.addEventListener('click', () => {
+          void refreshGalleryFromCloud(true);
+        });
+      }
       return;
     }
 
@@ -1302,19 +1301,30 @@ async function initGaleriPage() {
   let lastCloudSignature = '';
 
   async function refreshGalleryFromCloud(isInitial = false) {
+    if (isInitial) {
+      isLoadingCloud = true;
+      cloudError = '';
+      updateStatsLine();
+      renderGrid();
+    }
     try {
       const res = await fetchGalleryItems();
-      let nextItems;
-      if (res && res.configured) {
-        nextItems = Array.isArray(res.items) ? res.items : [];
-      } else {
-        nextItems = getDefaultData().galeri;
+      if (!res || !res.configured) {
+        isLoadingCloud = false;
+        allItems = [];
+        cloudError =
+          'Koneksi Supabase belum dikonfigurasi. Atur VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY terlebih dahulu.';
+        updateStatsLine();
+        renderGrid();
+        return;
       }
-      nextItems = [...nextItems].sort((a, b) =>
+
+      const nextItems = [...(Array.isArray(res.items) ? res.items : [])].sort((a, b) =>
         String(b.date || '').localeCompare(String(a.date || ''))
       );
       const nextSignature = JSON.stringify(nextItems);
       isLoadingCloud = false;
+      cloudError = '';
 
       if (nextSignature !== lastCloudSignature || isInitial) {
         lastCloudSignature = nextSignature;
@@ -1323,24 +1333,20 @@ async function initGaleriPage() {
         renderGrid();
       }
 
-      if (!realtimeAttached && res && res.configured) {
+      if (!realtimeAttached) {
         realtimeAttached = true;
         subscribeGalleryRealtime('galeri-erte-public-sync', () => {
           void refreshGalleryFromCloud(false);
         });
       }
-    } catch {
+    } catch (err) {
       isLoadingCloud = false;
-      if (allItems.length === 0) {
-        allItems = getDefaultData().galeri;
-      }
+      cloudError = err?.message || 'Gagal memuat galeri foto dari database Supabase.';
       updateStatsLine();
       renderGrid();
     }
   }
 
-  updateStatsLine();
-  renderGrid();
   await refreshGalleryFromCloud(true);
 
   const targetItemId = new URLSearchParams(window.location.search).get('item');
@@ -2674,7 +2680,7 @@ function initAdminPage() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  /* --- 7. KELOLA BERANDA --- */
+  /* --- 7. KELOLA BERANDA (Sinkronisasi Penuh ke Supabase) --- */
   const heroUrlInput = document.getElementById('heroUrlInput');
   const heroFileInput = document.getElementById('heroFileInput');
   const heroBadgeEnabledInput = document.getElementById('heroBadgeEnabledInput');
@@ -2682,9 +2688,15 @@ function initAdminPage() {
   const heroTitleInput = document.getElementById('heroTitleInput');
   const welcomeQuoteInput = document.getElementById('welcomeQuoteInput');
   const homeSettingsForm = document.getElementById('homeSettingsForm');
+  const homeFormAlert = document.getElementById('homeFormAlert');
+  const homeSubmitBtn = document.getElementById('homeSubmitBtn');
   let pendingHeroStoragePath = '';
+  let isUploadingHeroFile = false;
+  let isSavingHomeSettings = false;
+  let homeRealtimeAttached = false;
 
   const infoForm = document.getElementById('infoForm');
+  const infoFormAlert = document.getElementById('infoFormAlert');
   const infoEditId = document.getElementById('infoEditId');
   const infoCategoryInput = document.getElementById('infoCategoryInput');
   const infoDateInput = document.getElementById('infoDateInput');
@@ -2693,6 +2705,24 @@ function initAdminPage() {
   const infoSubmitBtn = document.getElementById('infoSubmitBtn');
   const infoCancelBtn = document.getElementById('infoCancelBtn');
   const adminInfoList = document.getElementById('adminInfoList');
+
+  function showFormStatus(el, message, tone = 'error') {
+    if (!el) return;
+    if (!message) {
+      el.textContent = '';
+      el.style.display = 'none';
+      return;
+    }
+    const cls =
+      tone === 'success'
+        ? 'alert-success'
+        : tone === 'info'
+        ? 'alert-info'
+        : 'alert-error';
+    el.textContent = message;
+    el.className = `alert-box ${cls}`;
+    el.style.display = 'block';
+  }
 
   function syncBadgeInputState() {
     if (!heroBadgeInput || !heroBadgeEnabledInput) return;
@@ -2709,24 +2739,53 @@ function initAdminPage() {
     if (infoDateInput && !infoDateInput.value) infoDateInput.value = getTodayIso();
   }
 
-  async function loadCloudBeranda() {
+  async function loadCloudBeranda(showStatus = true) {
+    if (showStatus) {
+      showFormStatus(homeFormAlert, 'Memuat pengaturan beranda dari Supabase...', 'info');
+    }
     try {
       const res = await fetchHomeMedia();
-      if (res && res.configured && res.home && res.home.heroPhoto) {
+      if (!res || !res.configured) {
+        showFormStatus(
+          homeFormAlert,
+          'Supabase belum terhubung. Atur VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY terlebih dahulu.',
+          'error'
+        );
+        return;
+      }
+
+      if (res.home) {
         data.home = {
           ...data.home,
-          heroPhoto: res.home.heroPhoto,
+          headerTitle: res.home.headerTitle || data.home.headerTitle,
+          heroPhoto: res.home.heroPhoto || data.home.heroPhoto,
           heroTitle: res.home.heroTitle || data.home.heroTitle,
           welcomeQuote: res.home.welcomeQuote || data.home.welcomeQuote,
           heroBadge: res.home.heroBadge ?? data.home.heroBadge,
           heroBadgeEnabled: Boolean(res.home.heroBadgeEnabled),
+          infos: Array.isArray(res.home.infos) ? res.home.infos : data.home.infos,
         };
         pendingHeroStoragePath = res.home.storagePath || '';
-        saveData(data);
-        syncBerandaForm();
       }
-    } catch {
-      // Abaikan jika Supabase belum terhubung
+
+      syncBerandaForm();
+      renderAdminInfos();
+      if (showStatus) showFormStatus(homeFormAlert, '');
+
+      if (!homeRealtimeAttached) {
+        homeRealtimeAttached = true;
+        subscribeHomeMediaRealtime('galeri-erte-admin-home-sync', () => {
+          if (!isUploadingHeroFile && !isSavingHomeSettings) {
+            void loadCloudBeranda(false);
+          }
+        });
+      }
+    } catch (err) {
+      showFormStatus(
+        homeFormAlert,
+        err?.message || 'Gagal memuat pengaturan beranda dari Supabase.',
+        'error'
+      );
     }
   }
 
@@ -2769,13 +2828,22 @@ function initAdminPage() {
     heroFileInput.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
-      showToast('Mengunggah foto beranda ke Supabase Storage...');
+      isUploadingHeroFile = true;
+      const prevBtnLabel = homeSubmitBtn ? homeSubmitBtn.textContent : 'Simpan Beranda';
+      heroFileInput.disabled = true;
+      if (homeSubmitBtn) {
+        homeSubmitBtn.disabled = true;
+        homeSubmitBtn.textContent = 'Mengunggah foto...';
+      }
+      showFormStatus(homeFormAlert, 'Mengunggah foto beranda ke Supabase Storage (galeri-erte)...', 'info');
+
       try {
         const previousPath = pendingHeroStoragePath;
         const uploaded = await uploadMediaToBucket(file, 'beranda');
         pendingHeroStoragePath = uploaded.storagePath || '';
         if (heroUrlInput) heroUrlInput.value = uploaded.publicUrl;
         data.home.heroPhoto = uploaded.publicUrl;
+
         await saveHomeMedia(
           {
             heroPhoto: uploaded.publicUrl,
@@ -2784,15 +2852,25 @@ function initAdminPage() {
             heroBadge: (heroBadgeInput?.value || '').trim(),
             heroTitle: (heroTitleInput?.value || '').trim() || 'LIKASAN RT 07 RW 03',
             welcomeQuote: (welcomeQuoteInput?.value || '').trim(),
+            headerTitle: data.home.headerTitle,
+            infos: data.home.infos,
           },
           previousPath
         );
-        saveData(data);
+        showFormStatus(homeFormAlert, 'Foto utama beranda tersimpan di Supabase & tersinkronisasi.', 'success');
         showToast('Foto utama tersimpan permanen di Supabase & tersinkronisasi.');
       } catch (err) {
-        showToast(err?.message || 'Gagal mengunggah foto beranda ke Supabase.');
+        const errMsg = err?.message || 'Gagal mengunggah foto beranda ke Supabase.';
+        showFormStatus(homeFormAlert, errMsg, 'error');
+        showToast(errMsg);
       } finally {
+        isUploadingHeroFile = false;
+        heroFileInput.disabled = false;
         heroFileInput.value = '';
+        if (homeSubmitBtn) {
+          homeSubmitBtn.disabled = false;
+          homeSubmitBtn.textContent = prevBtnLabel;
+        }
       }
     });
   }
@@ -2800,41 +2878,71 @@ function initAdminPage() {
   if (homeSettingsForm) {
     homeSettingsForm.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (isUploadingHeroFile) {
+        showFormStatus(homeFormAlert, 'Tunggu proses unggah foto beranda selesai...', 'info');
+        return;
+      }
+      if (isSavingHomeSettings) return;
+
+      if (!isSupabaseConfigured) {
+        showFormStatus(
+          homeFormAlert,
+          'Supabase belum terhubung. Atur VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY terlebih dahulu.',
+          'error'
+        );
+        return;
+      }
+
       const nextHeroPhoto = (heroUrlInput?.value || '').trim();
       const nextBadgeEnabled = Boolean(heroBadgeEnabledInput?.checked);
       const nextBadge = (heroBadgeInput?.value || '').trim();
       const nextHeroTitle = (heroTitleInput?.value || '').trim() || 'LIKASAN RT 07 RW 03';
       const nextWelcomeQuote = (welcomeQuoteInput?.value || '').trim();
 
-      data.home.heroPhoto = nextHeroPhoto;
-      data.home.heroBadgeEnabled = nextBadgeEnabled;
-      data.home.heroBadge = nextBadge;
-      data.home.heroTitle = nextHeroTitle;
-      data.home.welcomeQuote = nextWelcomeQuote;
-
-      if (!isSupabaseConfigured) {
-        saveData(data);
-        showToast('Pengaturan Beranda disimpan lokal; isi VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY untuk sinkronisasi cloud.');
-        return;
+      isSavingHomeSettings = true;
+      const prevBtnLabel = homeSubmitBtn ? homeSubmitBtn.textContent : 'Simpan Beranda';
+      if (homeSubmitBtn) {
+        homeSubmitBtn.disabled = true;
+        homeSubmitBtn.textContent = 'Menyimpan ke Supabase...';
       }
+      showFormStatus(homeFormAlert, 'Menyimpan pengaturan beranda ke Supabase...', 'info');
 
       try {
-        await saveHomeMedia(
+        const previousPath = pendingHeroStoragePath;
+        const saved = await saveHomeMedia(
           {
             heroPhoto: nextHeroPhoto,
-            storagePath: pendingHeroStoragePath,
+            storagePath: '',
             heroBadgeEnabled: nextBadgeEnabled,
             heroBadge: nextBadge,
             heroTitle: nextHeroTitle,
             welcomeQuote: nextWelcomeQuote,
+            headerTitle: data.home.headerTitle,
+            infos: data.home.infos,
           },
-          pendingHeroStoragePath
+          previousPath
         );
-        saveData(data);
+
+        pendingHeroStoragePath = saved.storagePath || '';
+        data.home.heroPhoto = saved.heroPhoto;
+        data.home.heroBadgeEnabled = saved.heroBadgeEnabled;
+        data.home.heroBadge = saved.heroBadge;
+        data.home.heroTitle = saved.heroTitle;
+        data.home.welcomeQuote = saved.welcomeQuote;
+        syncBerandaForm();
+
+        showFormStatus(homeFormAlert, 'Pengaturan Beranda tersimpan permanen di Supabase.', 'success');
         showToast('Pengaturan Beranda tersimpan permanen di Supabase.');
       } catch (err) {
-        saveData(data);
-        showToast(err?.message || 'Gagal menyimpan pengaturan Beranda ke Supabase.');
+        const errMsg = err?.message || 'Gagal menyimpan pengaturan Beranda ke Supabase.';
+        showFormStatus(homeFormAlert, errMsg, 'error');
+        showToast(errMsg);
+      } finally {
+        isSavingHomeSettings = false;
+        if (homeSubmitBtn) {
+          homeSubmitBtn.disabled = false;
+          homeSubmitBtn.textContent = prevBtnLabel;
+        }
       }
     });
   }
@@ -2849,8 +2957,46 @@ function initAdminPage() {
     if (infoCancelBtn) infoCancelBtn.style.display = 'none';
   }
 
+  async function persistInfosToCloud(nextInfos, successMessage) {
+    if (!isSupabaseConfigured) {
+      showFormStatus(
+        infoFormAlert,
+        'Supabase belum terhubung. Atur VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY terlebih dahulu.',
+        'error'
+      );
+      return false;
+    }
+
+    showFormStatus(infoFormAlert, 'Menyinkronkan informasi beranda ke Supabase...', 'info');
+    try {
+      await saveHomeMedia(
+        {
+          heroPhoto: data.home.heroPhoto || getDefaultData().home.heroPhoto,
+          storagePath: pendingHeroStoragePath,
+          heroBadgeEnabled: Boolean(data.home.heroBadgeEnabled),
+          heroBadge: data.home.heroBadge || '',
+          heroTitle: data.home.heroTitle || 'LIKASAN RT 07 RW 03',
+          welcomeQuote: data.home.welcomeQuote || '',
+          headerTitle: data.home.headerTitle,
+          infos: nextInfos,
+        },
+        pendingHeroStoragePath
+      );
+      data.home.infos = nextInfos;
+      renderAdminInfos();
+      showFormStatus(infoFormAlert, successMessage, 'success');
+      showToast(successMessage);
+      return true;
+    } catch (err) {
+      const errMsg = err?.message || 'Gagal menyimpan informasi beranda ke Supabase.';
+      showFormStatus(infoFormAlert, errMsg, 'error');
+      showToast(errMsg);
+      return false;
+    }
+  }
+
   if (infoForm) {
-    infoForm.addEventListener('submit', (e) => {
+    infoForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const editId = infoEditId?.value || '';
       const entry = {
@@ -2860,23 +3006,29 @@ function initAdminPage() {
         title: (infoTitleInput?.value || '').trim(),
         body: (infoBodyInput?.value || '').trim()
       };
-      if (editId) {
-        data.home.infos = data.home.infos.map((i) => (i.id === editId ? entry : i));
-        showToast('Informasi berhasil diperbarui.');
-      } else {
-        data.home.infos.unshift(entry);
-        showToast('Informasi baru ditambahkan.');
-      }
-      saveData(data);
-      resetInfoForm();
-      renderAdminInfos();
+      const nextInfos = editId
+        ? data.home.infos.map((i) => (i.id === editId ? entry : i))
+        : [entry, ...data.home.infos];
+
+      if (infoSubmitBtn) infoSubmitBtn.disabled = true;
+      const ok = await persistInfosToCloud(
+        nextInfos,
+        editId ? 'Informasi berhasil diperbarui di Supabase.' : 'Informasi baru tersimpan di Supabase.'
+      );
+      if (infoSubmitBtn) infoSubmitBtn.disabled = false;
+      if (ok) resetInfoForm();
     });
   }
 
-  if (infoCancelBtn) infoCancelBtn.addEventListener('click', resetInfoForm);
+  if (infoCancelBtn) {
+    infoCancelBtn.addEventListener('click', () => {
+      resetInfoForm();
+      showFormStatus(infoFormAlert, '');
+    });
+  }
 
   if (adminInfoList) {
-    adminInfoList.addEventListener('click', (e) => {
+    adminInfoList.addEventListener('click', async (e) => {
       const editBtn = e.target.closest('[data-edit-info]');
       const delBtn = e.target.closest('[data-del-info]');
       if (editBtn) {
@@ -2892,10 +3044,10 @@ function initAdminPage() {
         infoCancelBtn.style.display = 'inline-flex';
       } else if (delBtn) {
         const id = delBtn.getAttribute('data-del-info');
-        data.home.infos = data.home.infos.filter((i) => i.id !== id);
-        saveData(data);
-        renderAdminInfos();
-        showToast('Informasi dihapus.');
+        const nextInfos = data.home.infos.filter((i) => i.id !== id);
+        delBtn.disabled = true;
+        await persistInfosToCloud(nextInfos, 'Informasi dihapus dari Supabase.');
+        delBtn.disabled = false;
       }
     });
   }
@@ -3023,6 +3175,7 @@ function initAdminPage() {
 
   /* --- 9. KELOLA GALERI (Supabase Database + Storage) --- */
   const galeriForm = document.getElementById('galeriForm');
+  const galeriFormAlert = document.getElementById('galeriFormAlert');
   const galeriEditId = document.getElementById('galeriEditId');
   const galeriTitleInput = document.getElementById('galeriTitleInput');
   const galeriTypeInput = document.getElementById('galeriTypeInput');
@@ -3035,22 +3188,50 @@ function initAdminPage() {
 
   let cloudGalleryItems = [];
   let cloudGalleryConfigured = false;
+  let isAdminGaleriLoading = true;
+  let adminGaleriError = '';
   let pendingGaleriStoragePath = '';
+  let unsavedUploadedStoragePath = '';
   let isUploadingGaleriFile = false;
+  let isSavingGaleriItem = false;
   let adminRealtimeAttached = false;
 
   if (galeriDateInput && !galeriDateInput.value) galeriDateInput.value = getTodayIso();
 
   function renderAdminGaleri() {
     if (!adminGaleriList) return;
-    if (!cloudGalleryConfigured && cloudGalleryItems.length === 0) {
+    if (isAdminGaleriLoading && cloudGalleryItems.length === 0) {
+      adminGaleriList.innerHTML = `
+        <div class="empty-state cloud-loading-state" role="status" aria-live="polite">
+          <span class="cloud-spinner" aria-hidden="true"></span>
+          <span>Memuat daftar foto dan video dari Supabase...</span>
+        </div>
+      `;
+      return;
+    }
+    if (adminGaleriError && cloudGalleryItems.length === 0) {
+      adminGaleriList.innerHTML = `
+        <div class="empty-state cloud-error-state" role="alert">
+          <p>${escapeHtml(adminGaleriError)}</p>
+          <button type="button" class="btn btn-outline btn-sm" id="adminGaleriRetryBtn">Coba Lagi</button>
+        </div>
+      `;
+      const retryBtn = document.getElementById('adminGaleriRetryBtn');
+      if (retryBtn) {
+        retryBtn.addEventListener('click', () => {
+          void refreshAdminGaleriFromCloud(true);
+        });
+      }
+      return;
+    }
+    if (!cloudGalleryConfigured) {
       adminGaleriList.innerHTML =
-        '<div class="empty-state">Menghubungkan ke penyimpanan cloud Supabase...</div>';
+        '<div class="empty-state cloud-error-state"><p>Supabase belum terhubung. Atur VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY di pengaturan environment.</p></div>';
       return;
     }
     if (cloudGalleryItems.length === 0) {
       adminGaleriList.innerHTML =
-        '<div class="empty-state">Belum ada foto atau video di galeri cloud.</div>';
+        '<div class="empty-state">Belum ada foto atau video di database Supabase.</div>';
       return;
     }
     adminGaleriList.innerHTML = cloudGalleryItems
@@ -3071,32 +3252,36 @@ function initAdminPage() {
       .join('');
   }
 
-  async function refreshAdminGaleriFromCloud() {
+  async function refreshAdminGaleriFromCloud(showLoading = false) {
+    if (showLoading) {
+      isAdminGaleriLoading = true;
+      adminGaleriError = '';
+      renderAdminGaleri();
+    }
     try {
       const res = await fetchGalleryItems();
+      isAdminGaleriLoading = false;
       cloudGalleryConfigured = Boolean(res && res.configured);
       if (cloudGalleryConfigured) {
+        adminGaleriError = '';
         cloudGalleryItems = Array.isArray(res.items) ? res.items : [];
       } else {
         cloudGalleryItems = [];
-        if (adminGaleriList) {
-          adminGaleriList.innerHTML =
-            '<div class="empty-state">Supabase belum terhubung. Atur VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY di pengaturan environment.</div>';
-          return;
-        }
+        adminGaleriError =
+          'Supabase belum terhubung. Atur VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY di pengaturan environment.';
       }
       renderAdminGaleri();
 
       if (!adminRealtimeAttached && cloudGalleryConfigured) {
         adminRealtimeAttached = true;
         subscribeGalleryRealtime('galeri-erte-admin-sync', () => {
-          void refreshAdminGaleriFromCloud();
+          void refreshAdminGaleriFromCloud(false);
         });
       }
     } catch (err) {
-      if (adminGaleriList) {
-        adminGaleriList.innerHTML = `<div class="empty-state">${escapeHtml(err?.message || 'Gagal memuat daftar galeri dari Supabase.')}</div>`;
-      }
+      isAdminGaleriLoading = false;
+      adminGaleriError = err?.message || 'Gagal memuat daftar galeri dari Supabase.';
+      renderAdminGaleri();
     }
   }
 
@@ -3105,33 +3290,54 @@ function initAdminPage() {
       const file = e.target.files?.[0];
       if (!file) return;
       isUploadingGaleriFile = true;
-      const originalBtnText = galeriSubmitBtn ? galeriSubmitBtn.textContent : 'Tambah ke Galeri';
+      const prevBtnText = galeriSubmitBtn ? galeriSubmitBtn.textContent : 'Tambah ke Galeri';
+      galeriFileInput.disabled = true;
       if (galeriSubmitBtn) {
         galeriSubmitBtn.disabled = true;
         galeriSubmitBtn.textContent = 'Mengunggah ke Supabase...';
       }
+      showFormStatus(galeriFormAlert, 'Mengunggah file ke bucket galeri-erte Supabase...', 'info');
+
       try {
+        const oldUnsaved = unsavedUploadedStoragePath;
         const uploaded = await uploadMediaToBucket(file, 'galeri');
+        if (oldUnsaved && oldUnsaved !== uploaded.storagePath) {
+          await removeStorageObject(oldUnsaved).catch(() => undefined);
+        }
+        unsavedUploadedStoragePath = uploaded.storagePath || '';
         pendingGaleriStoragePath = uploaded.storagePath || '';
         if (galeriUrlInput) galeriUrlInput.value = uploaded.publicUrl;
         if (galeriTypeInput) {
           galeriTypeInput.value = file.type.startsWith('video/') ? 'video' : 'photo';
         }
+        showFormStatus(
+          galeriFormAlert,
+          'File terunggah ke bucket galeri-erte. Klik simpan untuk menerbitkan ke semua perangkat.',
+          'success'
+        );
         showToast('File terunggah ke bucket galeri-erte. Klik simpan untuk menerbitkan.');
       } catch (err) {
-        showToast(err?.message || 'Gagal mengunggah file ke Supabase Storage.');
+        const errMsg = err?.message || 'Gagal mengunggah file ke Supabase Storage.';
+        showFormStatus(galeriFormAlert, errMsg, 'error');
+        showToast(errMsg);
         galeriFileInput.value = '';
       } finally {
         isUploadingGaleriFile = false;
+        galeriFileInput.disabled = false;
         if (galeriSubmitBtn) {
           galeriSubmitBtn.disabled = false;
-          galeriSubmitBtn.textContent = originalBtnText;
+          galeriSubmitBtn.textContent = prevBtnText;
         }
       }
     });
   }
 
-  function resetGaleriForm() {
+  function resetGaleriForm(cleanupUnsaved = false) {
+    if (cleanupUnsaved && unsavedUploadedStoragePath) {
+      const toRemove = unsavedUploadedStoragePath;
+      unsavedUploadedStoragePath = '';
+      void removeStorageObject(toRemove).catch(() => undefined);
+    }
     if (galeriEditId) galeriEditId.value = '';
     if (galeriTitleInput) galeriTitleInput.value = '';
     if (galeriTypeInput) galeriTypeInput.value = 'photo';
@@ -3139,6 +3345,7 @@ function initAdminPage() {
     if (galeriUrlInput) galeriUrlInput.value = '';
     if (galeriFileInput) galeriFileInput.value = '';
     pendingGaleriStoragePath = '';
+    unsavedUploadedStoragePath = '';
     if (galeriSubmitBtn) galeriSubmitBtn.textContent = 'Tambah ke Galeri';
     if (galeriCancelBtn) galeriCancelBtn.style.display = 'none';
   }
@@ -3147,9 +3354,10 @@ function initAdminPage() {
     galeriForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (isUploadingGaleriFile) {
-        showToast('Tunggu proses unggah selesai...');
+        showFormStatus(galeriFormAlert, 'Tunggu proses unggah file selesai...', 'info');
         return;
       }
+      if (isSavingGaleriItem) return;
 
       const editId = galeriEditId?.value || '';
       const existing = editId ? cloudGalleryItems.find((g) => g.id === editId) : null;
@@ -3169,57 +3377,98 @@ function initAdminPage() {
         storagePath: storagePathToSave,
       };
 
-      if (galeriSubmitBtn) galeriSubmitBtn.disabled = true;
+      isSavingGaleriItem = true;
+      const prevBtnText = galeriSubmitBtn ? galeriSubmitBtn.textContent : 'Tambah ke Galeri';
+      if (galeriSubmitBtn) {
+        galeriSubmitBtn.disabled = true;
+        galeriSubmitBtn.textContent = 'Menyimpan ke Supabase...';
+      }
+      showFormStatus(galeriFormAlert, 'Menyimpan data galeri ke database Supabase...', 'info');
+
       try {
         if (editId) {
-          await updateGalleryItem(payload, existing?.storagePath || '');
+          await updateGalleryItem(payload, existing?.storagePath || '', existing?.url || '');
+          showFormStatus(galeriFormAlert, 'Item galeri diperbarui & tersinkronisasi ke semua perangkat.', 'success');
           showToast('Item galeri diperbarui & tersinkronisasi ke semua perangkat.');
         } else {
           await createGalleryItem(payload);
+          showFormStatus(galeriFormAlert, 'Foto/video tersimpan di Supabase & langsung muncul di semua perangkat.', 'success');
           showToast('Foto/video tersimpan di Supabase & langsung muncul di semua perangkat.');
         }
-        resetGaleriForm();
-        await refreshAdminGaleriFromCloud();
+        unsavedUploadedStoragePath = '';
+        resetGaleriForm(false);
+        await refreshAdminGaleriFromCloud(false);
       } catch (err) {
-        showToast(err?.message || 'Gagal menyimpan item galeri ke Supabase.');
+        const errMsg = err?.message || 'Gagal menyimpan item galeri ke Supabase.';
+        showFormStatus(galeriFormAlert, errMsg, 'error');
+        showToast(errMsg);
       } finally {
-        if (galeriSubmitBtn) galeriSubmitBtn.disabled = false;
+        isSavingGaleriItem = false;
+        if (galeriSubmitBtn) {
+          galeriSubmitBtn.disabled = false;
+          galeriSubmitBtn.textContent = galeriEditId?.value ? 'Simpan Perubahan' : 'Tambah ke Galeri';
+          if (galeriEditId?.value && prevBtnText === 'Simpan Perubahan') {
+            galeriSubmitBtn.textContent = 'Simpan Perubahan';
+          }
+        }
       }
     });
   }
 
-  if (galeriCancelBtn) galeriCancelBtn.addEventListener('click', resetGaleriForm);
+  if (galeriCancelBtn) {
+    galeriCancelBtn.addEventListener('click', () => {
+      resetGaleriForm(true);
+      showFormStatus(galeriFormAlert, '');
+    });
+  }
 
   if (adminGaleriList) {
-    adminGaleriList.addEventListener('click', async (e) => {
+    adminGaleriList.addEventListener('click', (e) => {
       const editBtn = e.target.closest('[data-edit-gal]');
       const delBtn = e.target.closest('[data-del-gal]');
       if (editBtn) {
         const id = editBtn.getAttribute('data-edit-gal');
         const found = cloudGalleryItems.find((g) => g.id === id);
         if (!found) return;
+        showFormStatus(galeriFormAlert, '');
         galeriEditId.value = found.id;
         galeriTitleInput.value = found.title;
         galeriTypeInput.value = found.type;
         galeriDateInput.value = found.date;
         galeriUrlInput.value = found.url;
         pendingGaleriStoragePath = found.storagePath || '';
+        unsavedUploadedStoragePath = '';
         galeriSubmitBtn.textContent = 'Simpan Perubahan';
         galeriCancelBtn.style.display = 'inline-flex';
       } else if (delBtn) {
         const id = delBtn.getAttribute('data-del-gal');
         if (!id) return;
         const found = cloudGalleryItems.find((g) => g.id === id);
-        delBtn.disabled = true;
-        try {
-          await deleteGalleryItem(id, found?.storagePath || '');
-          showToast('Foto dihapus permanen dari database & Supabase Storage.');
-          if (galeriEditId?.value === id) resetGaleriForm();
-          await refreshAdminGaleriFromCloud();
-        } catch (err) {
-          delBtn.disabled = false;
-          showToast(err?.message || 'Gagal menghapus item galeri dari Supabase.');
-        }
+        openConfirmModal({
+          title: 'Konfirmasi Hapus Foto / Video',
+          message: 'Item ini akan dihapus permanen dari database Supabase dan file di Storage.',
+          detail: found ? `${found.type === 'video' ? 'Video' : 'Foto'} • ${found.title}` : '',
+          yesLabel: 'YA, HAPUS',
+          yesClass: 'btn-danger',
+          onConfirm: async () => {
+            delBtn.disabled = true;
+            delBtn.textContent = 'Menghapus...';
+            showFormStatus(galeriFormAlert, 'Menghapus media dari Storage & database Supabase...', 'info');
+            try {
+              await deleteGalleryItem(id, found?.storagePath || '', found?.url || '');
+              showFormStatus(galeriFormAlert, 'Media berhasil dihapus permanen dari Supabase Storage & database.', 'success');
+              showToast('Foto dihapus permanen dari database & Supabase Storage.');
+              if (galeriEditId?.value === id) resetGaleriForm(false);
+              await refreshAdminGaleriFromCloud(false);
+            } catch (err) {
+              delBtn.disabled = false;
+              delBtn.textContent = 'Hapus';
+              const errMsg = err?.message || 'Gagal menghapus item galeri dari Supabase.';
+              showFormStatus(galeriFormAlert, errMsg, 'error');
+              showToast(errMsg);
+            }
+          }
+        });
       }
     });
   }
@@ -3263,8 +3512,8 @@ function initAdminPage() {
   renderAdminStruktur();
   renderAdminGaleri();
   syncCctvForm();
-  void loadCloudBeranda();
-  void refreshAdminGaleriFromCloud();
+  void loadCloudBeranda(true);
+  void refreshAdminGaleriFromCloud(true);
 }
 
 /* ==========================================================================

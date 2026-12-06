@@ -421,6 +421,7 @@
             <div class="jimpitan-panel-card" style="margin-bottom: 0;">
               <h2 class="jimpitan-panel-title">Edit Halaman Beranda</h2>
               <form id="homeSettingsForm" class="form-stack">
+                <div id="homeFormAlert" class="alert-box" style="display: none;"></div>
                 <div class="form-group">
                   <label class="form-label" for="heroTitleInput">Judul Utama</label>
                   <input type="text" id="heroTitleInput" class="form-control" placeholder="LIKASAN RT 07 RW 03" required />
@@ -446,7 +447,7 @@
                   <input type="file" id="heroFileInput" class="form-control" accept="image/*" />
                 </div>
                 <div>
-                  <button type="submit" class="btn btn-primary">Simpan Beranda</button>
+                  <button type="submit" class="btn btn-primary" id="homeSubmitBtn">Simpan Beranda</button>
                 </div>
               </form>
             </div>
@@ -456,6 +457,7 @@
               <h2 class="jimpitan-panel-title">Tambah / Edit Galeri</h2>
               <form id="galeriForm" class="form-stack">
                 <input type="hidden" id="galeriEditId" />
+                <div id="galeriFormAlert" class="alert-box" style="display: none;"></div>
                 <div class="form-group">
                   <label class="form-label" for="galeriTitleInput">Nama Kegiatan</label>
                   <input type="text" id="galeriTitleInput" class="form-control" placeholder="Contoh: Kerja Bakti Minggu Pagi" required />
@@ -504,6 +506,7 @@
             <div class="admin-details-body">
               <form id="infoForm" class="form-stack" style="margin-bottom: 20px;">
                 <input type="hidden" id="infoEditId" />
+                <div id="infoFormAlert" class="alert-box" style="display: none;"></div>
                 <div class="form-grid-2">
                   <div class="form-group">
                     <label class="form-label" for="infoCategoryInput">Kategori Informasi</label>

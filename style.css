@@ -3979,3 +3979,95 @@ textarea.form-control {
   font-size: 0.8125rem;
   color: var(--text-on-navy-muted);
 }
+
+/* ==========================================================================
+   CLOUD SYNC LOADING & ERROR STATES (Supabase)
+   ========================================================================== */
+
+@keyframes erteCloudSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.cloud-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2.5px solid rgba(21, 101, 192, 0.22);
+  border-top-color: var(--primary, #1565c0);
+  border-radius: 50%;
+  animation: erteCloudSpin 0.75s linear infinite;
+  flex-shrink: 0;
+}
+
+.cloud-spinner--light {
+  width: 14px;
+  height: 14px;
+  border-color: rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+}
+
+.cloud-loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.cloud-error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--expense-text, #dc2626);
+  background-color: var(--expense-bg, #fef2f2);
+  border-color: var(--expense-border, #fecaca);
+}
+
+.cloud-error-state p {
+  margin: 0;
+  font-weight: 500;
+}
+
+.hero-cloud-loading {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.65);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  backdrop-filter: blur(4px);
+}
+
+.hero-cloud-loading[hidden] {
+  display: none;
+}
+
+.cloud-inline-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.cloud-inline-alert[hidden] {
+  display: none;
+}
+
+.alert-info {
+  background-color: #eff6ff;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+

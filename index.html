@@ -88,6 +88,7 @@
         <section class="home-hero-card" id="heroPhotoFrame" aria-label="Foto Utama Lingkungan RT 07 RW 03">
           <img
             id="heroPhotoImg"
+            src="/src/assets/images/hero_lingkungan_rt_1796206240809.jpg"
             alt="Lingkungan LIKASAN RT 07 RW 03"
             referrerpolicy="no-referrer"
           />
@@ -98,6 +99,10 @@
             </svg>
           </div>
           <div class="home-hero-scrim" aria-hidden="true"></div>
+          <div class="hero-cloud-loading" id="heroLoadingIndicator" hidden aria-live="polite">
+            <span class="cloud-spinner cloud-spinner--light" aria-hidden="true"></span>
+            <span>Menyinkronkan beranda...</span>
+          </div>
           <div class="home-hero-overlay">
             <span class="home-hero-badge" id="heroBadgeText" hidden></span>
             <h2 class="home-hero-title" id="heroTitleText">LIKASAN RT 07 RW 03</h2>
@@ -106,51 +111,10 @@
             </p>
           </div>
         </section>
-        <script>
-          (function () {
-            var defaultHero = '/src/assets/images/hero_lingkungan_rt_1796206240809.jpg';
-            var img = document.getElementById('heroPhotoImg');
-            var frame = document.getElementById('heroPhotoFrame');
-            if (!img) return;
-            var heroSrc = '';
-            try {
-              var raw = localStorage.getItem('galeri_erte_rt07_data_v1');
-              if (raw) {
-                var parsed = JSON.parse(raw);
-                if (parsed && parsed.home) {
-                  if (parsed.home.heroPhoto) heroSrc = String(parsed.home.heroPhoto).trim();
-                  var titleEl = document.getElementById('heroTitleText');
-                  var quoteEl = document.getElementById('welcomeQuoteText');
-                  var badgeEl = document.getElementById('heroBadgeText');
-                  if (titleEl && parsed.home.heroTitle) titleEl.textContent = parsed.home.heroTitle;
-                  if (quoteEl && parsed.home.welcomeQuote) quoteEl.textContent = parsed.home.welcomeQuote;
-                  if (badgeEl) {
-                    var bVal = String(parsed.home.heroBadge || '').trim();
-                    var showB = Boolean(parsed.home.heroBadgeEnabled) && bVal.length > 0;
-                    badgeEl.textContent = bVal;
-                    badgeEl.hidden = !showB;
-                  }
-                }
-              }
-              if (!heroSrc) {
-                var mirrorHero = localStorage.getItem('galeri_erte_rt07_hero_photo_v1');
-                if (mirrorHero) heroSrc = String(mirrorHero).trim();
-              }
-            } catch (e) {}
-            var finalSrc = heroSrc || defaultHero;
-            if (
-              finalSrc.indexOf('http://') === 0 ||
-              finalSrc.indexOf('https://') === 0 ||
-              finalSrc.indexOf('/') === 0 ||
-              finalSrc.indexOf('./') === 0 ||
-              finalSrc.indexOf('data:image/') === 0
-            ) {
-              img.src = finalSrc;
-            } else {
-              if (frame) frame.classList.add('is-broken');
-            }
-          })();
-        </script>
+        <div id="homeCloudErrorBox" class="alert-box alert-error cloud-inline-alert" hidden>
+          <span id="homeCloudErrorText"></span>
+          <button type="button" class="btn btn-outline btn-sm" id="homeCloudRetryBtn">Muat Ulang</button>
+        </div>
 
         <!-- Menu Website (3 kolom di desktop sesuai desain referensi) -->
         <section class="home-menu-section" aria-labelledby="menuWebsiteHeading">

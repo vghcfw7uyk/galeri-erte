@@ -91,6 +91,8 @@ create policy "Validated upsert site_media"
   to anon, authenticated
   with check (
     key = 'home_hero'
+    and jsonb_typeof(payload) = 'object'
+    and coalesce(payload->>'heroPhoto', '') ~ '^(/src/assets/|https?://)'
     and (storage_path = '' or storage_path ~ '^(galeri|beranda)/[a-zA-Z0-9._-]+$')
   );
 
@@ -102,6 +104,8 @@ create policy "Validated update site_media"
   using (key = 'home_hero')
   with check (
     key = 'home_hero'
+    and jsonb_typeof(payload) = 'object'
+    and coalesce(payload->>'heroPhoto', '') ~ '^(/src/assets/|https?://)'
     and (storage_path = '' or storage_path ~ '^(galeri|beranda)/[a-zA-Z0-9._-]+$')
   );
 
@@ -135,6 +139,7 @@ create policy "Upload to galeri-erte bucket"
   with check (
     bucket_id = 'galeri-erte'
     and (name like 'galeri/%' or name like 'beranda/%')
+    and name !~ '\.\.'
   );
 
 drop policy if exists "Update galeri-erte bucket" on storage.objects;
@@ -146,6 +151,7 @@ create policy "Update galeri-erte bucket"
   with check (
     bucket_id = 'galeri-erte'
     and (name like 'galeri/%' or name like 'beranda/%')
+    and name !~ '\.\.'
   );
 
 drop policy if exists "Delete from galeri-erte bucket" on storage.objects;
@@ -156,6 +162,7 @@ create policy "Delete from galeri-erte bucket"
   using (
     bucket_id = 'galeri-erte'
     and (name like 'galeri/%' or name like 'beranda/%')
+    and name !~ '\.\.'
   );
 
 -- 5. Aktifkan Realtime agar foto dari satu perangkat langsung muncul di perangkat lain

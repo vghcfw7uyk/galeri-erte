@@ -3,13 +3,19 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 export const SUPABASE_STORAGE_BUCKET = 'galeri-erte';
 
-const supabaseUrl = String(import.meta.env.VITE_SUPABASE_URL || '').trim();
-const supabaseAnonKey = String(import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
+const rawSupabaseUrl = String(import.meta.env.VITE_SUPABASE_URL || '').trim();
+const rawSupabaseAnonKey = String(import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
 
-export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
+function isValidHttpUrl(value: string): boolean {
+  return /^https?:\/\/.+/i.test(value);
+}
+
+export const isSupabaseConfigured = Boolean(
+  rawSupabaseUrl && rawSupabaseAnonKey && isValidHttpUrl(rawSupabaseUrl)
+);
 
 export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(supabaseUrl, supabaseAnonKey)
+  ? createClient(rawSupabaseUrl, rawSupabaseAnonKey)
   : null;
 
 export interface CloudGalleryItem {
@@ -23,12 +29,22 @@ export interface CloudGalleryItem {
   storagePath: string;
 }
 
+export interface CloudHomeInfoItem {
+  id: string;
+  category: string;
+  date: string;
+  title: string;
+  body: string;
+}
+
 export interface CloudHomeMedia {
   heroPhoto: string;
   heroTitle: string;
   welcomeQuote: string;
   heroBadge: string;
   heroBadgeEnabled: boolean;
+  headerTitle?: string;
+  infos?: CloudHomeInfoItem[];
   storagePath: string;
 }
 
@@ -77,6 +93,20 @@ export function sanitizeStoragePath(input: unknown): string {
     return '';
   }
   return raw;
+}
+
+export function extractStoragePathFromPublicUrl(url: unknown): string {
+  const raw = String(url || '').trim();
+  if (!raw) return '';
+  const marker = `/storage/v1/object/public/${SUPABASE_STORAGE_BUCKET}/`;
+  const idx = raw.indexOf(marker);
+  if (idx === -1) return '';
+  const withoutQuery = raw.slice(idx + marker.length).split('?')[0].split('#')[0];
+  try {
+    return sanitizeStoragePath(decodeURIComponent(withoutQuery));
+  } catch {
+    return sanitizeStoragePath(withoutQuery);
+  }
 }
 
 export function validateSafeMediaUrl(url: unknown): string {
@@ -135,6 +165,25 @@ function compressImageToBlob(file: File): Promise<{ blob: Blob; contentType: str
   });
 }
 
+function isStorageNotFoundError(message: string): boolean {
+  const lower = message.toLowerCase();
+  return lower.includes('not found') || lower.includes('404') || lower.includes('no such');
+}
+
+export async function removeStorageObject(storagePath: string): Promise<void> {
+  if (!supabase) return;
+  const safePath = sanitizeStoragePath(storagePath);
+  if (!safePath) return;
+
+  const { error } = await supabase.storage
+    .from(SUPABASE_STORAGE_BUCKET)
+    .remove([safePath]);
+
+  if (error && !isStorageNotFoundError(String(error.message || ''))) {
+    throw new Error(`Gagal menghapus file dari Supabase Storage: ${error.message}`);
+  }
+}
+
 export async function uploadMediaToBucket(
   file: File,
   folder: 'galeri' | 'beranda' = 'galeri'
@@ -180,7 +229,7 @@ export async function uploadMediaToBucket(
     });
 
   if (uploadError) {
-    throw new Error(`Gagal mengunggah ke Supabase Storage: ${uploadError.message}`);
+    throw new Error(`Gagal mengunggah ke Supabase Storage (${SUPABASE_STORAGE_BUCKET}): ${uploadError.message}`);
   }
 
   const { data: publicData } = supabase.storage
@@ -212,7 +261,7 @@ export async function fetchGalleryItems(): Promise<{
     .order('created_at', { ascending: false });
 
   if (error) {
-    throw new Error(`Gagal mengambil data galeri: ${error.message}`);
+    throw new Error(`Gagal mengambil data galeri dari Supabase: ${error.message}`);
   }
 
   return {
@@ -245,7 +294,8 @@ export async function createGalleryItem(input: {
 
   const now = new Date().toISOString();
   const id = `gal-${Date.now()}-${generateRandomHex(3)}`;
-  const storagePath = sanitizeStoragePath(input.storagePath);
+  const storagePath =
+    sanitizeStoragePath(input.storagePath) || extractStoragePathFromPublicUrl(safeUrl);
 
   const { data, error } = await supabase
     .from('gallery_items')
@@ -282,7 +332,8 @@ export async function updateGalleryItem(
     poster?: string;
     storagePath?: string;
   },
-  previousStoragePath = ''
+  previousStoragePath = '',
+  previousUrl = ''
 ): Promise<CloudGalleryItem> {
   if (!supabase) {
     throw new Error('Supabase belum dikonfigurasi.');
@@ -297,8 +348,10 @@ export async function updateGalleryItem(
     throw new Error('Nama kegiatan wajib diisi.');
   }
 
-  const nextStoragePath = sanitizeStoragePath(input.storagePath);
-  const oldStoragePath = sanitizeStoragePath(previousStoragePath);
+  const nextStoragePath =
+    sanitizeStoragePath(input.storagePath) || extractStoragePathFromPublicUrl(safeUrl);
+  const oldStoragePath =
+    sanitizeStoragePath(previousStoragePath) || extractStoragePathFromPublicUrl(previousUrl);
 
   const { data, error } = await supabase
     .from('gallery_items')
@@ -321,35 +374,63 @@ export async function updateGalleryItem(
   }
 
   if (oldStoragePath && oldStoragePath !== nextStoragePath) {
-    await supabase.storage.from(SUPABASE_STORAGE_BUCKET).remove([oldStoragePath]).catch(() => undefined);
+    await removeStorageObject(oldStoragePath).catch(() => undefined);
   }
 
   return mapDbRow(data as GalleryDbRow);
 }
 
-export async function deleteGalleryItem(id: string, knownStoragePath = ''): Promise<void> {
+export async function deleteGalleryItem(
+  id: string,
+  knownStoragePath = '',
+  knownUrl = ''
+): Promise<void> {
   if (!supabase) {
     throw new Error('Supabase belum dikonfigurasi.');
   }
 
-  let storagePath = sanitizeStoragePath(knownStoragePath);
+  let storagePath =
+    sanitizeStoragePath(knownStoragePath) || extractStoragePathFromPublicUrl(knownUrl);
+
   if (!storagePath) {
-    const { data: row } = await supabase
+    const { data: row, error: lookupError } = await supabase
       .from('gallery_items')
-      .select('storage_path')
+      .select('storage_path, url')
       .eq('id', id)
       .maybeSingle();
-    storagePath = sanitizeStoragePath((row as { storage_path?: string } | null)?.storage_path);
+
+    if (lookupError) {
+      throw new Error(`Gagal memeriksa data foto di Supabase: ${lookupError.message}`);
+    }
+    const typedRow = row as { storage_path?: string; url?: string } | null;
+    storagePath =
+      sanitizeStoragePath(typedRow?.storage_path) ||
+      extractStoragePathFromPublicUrl(typedRow?.url);
+  }
+
+  if (storagePath) {
+    await removeStorageObject(storagePath);
   }
 
   const { error } = await supabase.from('gallery_items').delete().eq('id', id);
   if (error) {
     throw new Error(`Gagal menghapus data foto dari Supabase: ${error.message}`);
   }
+}
 
-  if (storagePath) {
-    await supabase.storage.from(SUPABASE_STORAGE_BUCKET).remove([storagePath]).catch(() => undefined);
-  }
+function sanitizeHomeInfos(rawInfos: unknown): CloudHomeInfoItem[] | undefined {
+  if (!Array.isArray(rawInfos)) return undefined;
+  return rawInfos
+    .filter((it): it is Record<string, unknown> => Boolean(it && typeof it === 'object'))
+    .slice(0, 50)
+    .map((it, idx) => ({
+      id: String(it.id || `info-${idx + 1}`).slice(0, 80),
+      category: String(it.category || '').trim().slice(0, 80),
+      date: String(it.date || '').trim().slice(0, 20),
+      title: String(it.title || '').trim().slice(0, 160),
+      body: String(it.body || '').trim().slice(0, 1000),
+    }))
+    .filter((it) => Boolean(it.title || it.body));
 }
 
 export async function fetchHomeMedia(): Promise<{
@@ -366,20 +447,28 @@ export async function fetchHomeMedia(): Promise<{
     .eq('key', 'home_hero')
     .maybeSingle();
 
-  if (error || !data) {
+  if (error) {
+    throw new Error(`Gagal mengambil pengaturan beranda dari Supabase: ${error.message}`);
+  }
+
+  if (!data) {
     return { configured: true, home: null };
   }
 
   const payload = (data.payload || {}) as Record<string, unknown>;
+  const heroPhoto = validateSafeMediaUrl(payload.heroPhoto);
   return {
     configured: true,
     home: {
-      heroPhoto: validateSafeMediaUrl(payload.heroPhoto),
+      heroPhoto,
       heroTitle: String(payload.heroTitle || '').trim(),
       welcomeQuote: String(payload.welcomeQuote || '').trim(),
       heroBadge: String(payload.heroBadge || '').trim(),
       heroBadgeEnabled: Boolean(payload.heroBadgeEnabled),
-      storagePath: sanitizeStoragePath(data.storage_path),
+      headerTitle: String(payload.headerTitle || '').trim() || undefined,
+      infos: sanitizeHomeInfos(payload.infos),
+      storagePath:
+        sanitizeStoragePath(data.storage_path) || extractStoragePathFromPublicUrl(heroPhoto),
     },
   };
 }
@@ -389,24 +478,38 @@ export async function saveHomeMedia(
   previousStoragePath = ''
 ): Promise<CloudHomeMedia> {
   if (!supabase) {
-    throw new Error('Supabase belum dikonfigurasi.');
+    throw new Error('Supabase belum dikonfigurasi (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).');
   }
 
   const safeHeroPhoto = validateSafeMediaUrl(input.heroPhoto);
   if (!safeHeroPhoto) {
-    throw new Error('URL foto utama tidak valid.');
+    throw new Error('URL foto utama tidak valid. Unggah gambar atau gunakan URL HTTPS.');
   }
 
-  const nextStoragePath = sanitizeStoragePath(input.storagePath);
+  const nextStoragePath =
+    sanitizeStoragePath(input.storagePath) || extractStoragePathFromPublicUrl(safeHeroPhoto);
   const oldStoragePath = sanitizeStoragePath(previousStoragePath);
 
-  const payload = {
+  let mergedInfos = sanitizeHomeInfos(input.infos);
+  if (mergedInfos === undefined) {
+    const existingRes = await fetchHomeMedia().catch(() => null);
+    mergedInfos = existingRes?.home?.infos;
+  }
+
+  const payload: Record<string, unknown> = {
     heroPhoto: safeHeroPhoto,
     heroTitle: String(input.heroTitle || 'LIKASAN RT 07 RW 03').trim().slice(0, 120),
     welcomeQuote: String(input.welcomeQuote || '').trim().slice(0, 300),
     heroBadge: String(input.heroBadge || '').trim().slice(0, 60),
     heroBadgeEnabled: Boolean(input.heroBadgeEnabled),
   };
+
+  if (input.headerTitle) {
+    payload.headerTitle = String(input.headerTitle).trim().slice(0, 120);
+  }
+  if (mergedInfos !== undefined) {
+    payload.infos = mergedInfos;
+  }
 
   const { error } = await supabase.from('site_media').upsert(
     {
@@ -419,14 +522,23 @@ export async function saveHomeMedia(
   );
 
   if (error) {
-    throw new Error(`Gagal menyimpan foto utama ke Supabase: ${error.message}`);
+    throw new Error(`Gagal menyimpan pengaturan beranda ke Supabase: ${error.message}`);
   }
 
   if (oldStoragePath && oldStoragePath !== nextStoragePath) {
-    await supabase.storage.from(SUPABASE_STORAGE_BUCKET).remove([oldStoragePath]).catch(() => undefined);
+    await removeStorageObject(oldStoragePath).catch(() => undefined);
   }
 
-  return { ...payload, storagePath: nextStoragePath };
+  return {
+    heroPhoto: safeHeroPhoto,
+    heroTitle: String(payload.heroTitle),
+    welcomeQuote: String(payload.welcomeQuote),
+    heroBadge: String(payload.heroBadge),
+    heroBadgeEnabled: Boolean(payload.heroBadgeEnabled),
+    headerTitle: input.headerTitle,
+    infos: mergedInfos,
+    storagePath: nextStoragePath,
+  };
 }
 
 export function subscribeGalleryRealtime(channelName: string, onChange: () => void): (() => void) | null {
