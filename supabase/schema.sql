@@ -1,18 +1,20 @@
 -- ============================================================================
--- GALERI ERTE RT 07 RW 03 — Skema Database & Storage Supabase
+-- GALERI ERTE RT 07 RW 03 — Skema Database, Storage & Kebijakan RLS Supabase
 -- Jalankan script ini sekali di Supabase Dashboard -> SQL Editor -> New query
 -- ============================================================================
 
--- 1. Tabel Galeri Foto & Video (publik bisa melihat tanpa login)
+-- 1. Tabel Galeri Foto & Video
 create table if not exists public.gallery_items (
   id text primary key,
-  title text not null,
-  type text not null check (type in ('photo', 'video')),
+  title text not null check (char_length(trim(title)) between 1 and 200),
+  type text not null default 'photo' check (type in ('photo', 'video')),
   category text not null default '',
   date text not null,
-  url text not null,
+  url text not null check (url ~ '^(/src/assets/|https?://)'),
   poster text not null default '',
-  storage_path text not null default '',
+  storage_path text not null default '' check (
+    storage_path = '' or storage_path ~ '^(galeri|beranda)/[a-zA-Z0-9._-]+$'
+  ),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -22,25 +24,19 @@ create index if not exists idx_gallery_items_date
 
 -- 2. Tabel Pengaturan Media Beranda (sinkronisasi foto utama antarperangkat)
 create table if not exists public.site_media (
-  key text primary key,
+  key text primary key check (key in ('home_hero')),
   payload jsonb not null default '{}'::jsonb,
-  storage_path text not null default '',
+  storage_path text not null default '' check (
+    storage_path = '' or storage_path ~ '^(galeri|beranda)/[a-zA-Z0-9._-]+$'
+  ),
   updated_at timestamptz not null default now()
 );
 
--- 3. Tabel Pengaturan Admin Internal (hanya boleh diakses server via service_role)
-create table if not exists public.admin_settings (
-  key text primary key,
-  value text not null,
-  updated_at timestamptz not null default now()
-);
-
--- 4. Row Level Security (RLS)
+-- 3. Aktifkan Row Level Security (RLS)
 alter table public.gallery_items enable row level security;
 alter table public.site_media enable row level security;
-alter table public.admin_settings enable row level security;
 
--- Pengunjung publik (tanpa login) boleh membaca seluruh foto & media beranda
+-- Kebijakan Baca Publik: semua pengunjung (tanpa login) dapat melihat foto
 drop policy if exists "Public read gallery_items" on public.gallery_items;
 create policy "Public read gallery_items"
   on public.gallery_items
@@ -55,12 +51,74 @@ create policy "Public read site_media"
   to anon, authenticated
   using (true);
 
--- Tidak ada policy SELECT publik untuk admin_settings sehingga hash admin tetap aman di server
+-- Kebijakan Tulis Tervalidasi untuk Admin Frontend (tanpa service_role key di frontend)
+drop policy if exists "Validated insert gallery_items" on public.gallery_items;
+create policy "Validated insert gallery_items"
+  on public.gallery_items
+  for insert
+  to anon, authenticated
+  with check (
+    type in ('photo', 'video')
+    and char_length(trim(title)) between 1 and 200
+    and url ~ '^(/src/assets/|https?://)'
+    and (storage_path = '' or storage_path ~ '^(galeri|beranda)/[a-zA-Z0-9._-]+$')
+  );
 
--- 5. Bucket Supabase Storage untuk menyimpan file foto & video secara permanen
-insert into storage.buckets (id, name, public)
-values ('galeri-erte', 'galeri-erte', true)
-on conflict (id) do update set public = true;
+drop policy if exists "Validated update gallery_items" on public.gallery_items;
+create policy "Validated update gallery_items"
+  on public.gallery_items
+  for update
+  to anon, authenticated
+  using (true)
+  with check (
+    type in ('photo', 'video')
+    and char_length(trim(title)) between 1 and 200
+    and url ~ '^(/src/assets/|https?://)'
+    and (storage_path = '' or storage_path ~ '^(galeri|beranda)/[a-zA-Z0-9._-]+$')
+  );
+
+drop policy if exists "Delete gallery_items" on public.gallery_items;
+create policy "Delete gallery_items"
+  on public.gallery_items
+  for delete
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Validated upsert site_media" on public.site_media;
+create policy "Validated upsert site_media"
+  on public.site_media
+  for insert
+  to anon, authenticated
+  with check (
+    key = 'home_hero'
+    and (storage_path = '' or storage_path ~ '^(galeri|beranda)/[a-zA-Z0-9._-]+$')
+  );
+
+drop policy if exists "Validated update site_media" on public.site_media;
+create policy "Validated update site_media"
+  on public.site_media
+  for update
+  to anon, authenticated
+  using (key = 'home_hero')
+  with check (
+    key = 'home_hero'
+    and (storage_path = '' or storage_path ~ '^(galeri|beranda)/[a-zA-Z0-9._-]+$')
+  );
+
+-- 4. Bucket Supabase Storage: galeri-erte (publik agar semua pengunjung bisa melihat foto)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'galeri-erte',
+  'galeri-erte',
+  true,
+  31457280,
+  array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm']
+)
+on conflict (id) do update
+set
+  public = true,
+  file_size_limit = 31457280,
+  allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm'];
 
 drop policy if exists "Public read galeri-erte bucket" on storage.objects;
 create policy "Public read galeri-erte bucket"
@@ -69,7 +127,38 @@ create policy "Public read galeri-erte bucket"
   to anon, authenticated
   using (bucket_id = 'galeri-erte');
 
--- 6. Aktifkan Realtime agar perubahan tambah/edit/hapus foto langsung tersinkronisasi
+drop policy if exists "Upload to galeri-erte bucket" on storage.objects;
+create policy "Upload to galeri-erte bucket"
+  on storage.objects
+  for insert
+  to anon, authenticated
+  with check (
+    bucket_id = 'galeri-erte'
+    and (name like 'galeri/%' or name like 'beranda/%')
+  );
+
+drop policy if exists "Update galeri-erte bucket" on storage.objects;
+create policy "Update galeri-erte bucket"
+  on storage.objects
+  for update
+  to anon, authenticated
+  using (bucket_id = 'galeri-erte')
+  with check (
+    bucket_id = 'galeri-erte'
+    and (name like 'galeri/%' or name like 'beranda/%')
+  );
+
+drop policy if exists "Delete from galeri-erte bucket" on storage.objects;
+create policy "Delete from galeri-erte bucket"
+  on storage.objects
+  for delete
+  to anon, authenticated
+  using (
+    bucket_id = 'galeri-erte'
+    and (name like 'galeri/%' or name like 'beranda/%')
+  );
+
+-- 5. Aktifkan Realtime agar foto dari satu perangkat langsung muncul di perangkat lain
 do $$
 begin
   if not exists (
@@ -91,7 +180,7 @@ begin
   end if;
 end $$;
 
--- 7. Seed awal dokumentasi bawaan agar data lama tetap terjaga
+-- 6. Seed dokumentasi awal agar foto bawaan tetap tersedia saat pertama kali dibuka
 insert into public.gallery_items (id, title, type, category, date, url, poster, storage_path)
 values
   ('gal-1', 'Kerja Bakti Membersihkan Jalan & Taman', 'photo', 'Kerja Bakti', '2026-12-01', '/src/assets/images/galeri_kerja_bakti_1796206240218.jpg', '', ''),

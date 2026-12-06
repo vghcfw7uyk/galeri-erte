@@ -56,7 +56,7 @@
             />
           </div>
 
-          <button type="submit" class="btn login-submit-btn" id="loginSubmitBtn">
+          <button type="submit" class="btn login-submit-btn">
             <span>Masuk ke Dashboard</span>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
           </button>
@@ -64,44 +64,6 @@
           <p class="login-hint">
             Akses khusus pengurus admin RT 07 RW 03
           </p>
-        </form>
-
-        <form id="setupForm" class="form-stack" hidden>
-          <div id="setupError" class="alert-box alert-error" style="display: none;"></div>
-          <div class="alert-box" style="background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe;">
-            Aktivasi awal: buat password admin pertama kali untuk mengamankan akses pengelolaan galeri &amp; dashboard.
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="setupPassword">Buat Password Admin Baru</label>
-            <input
-              type="password"
-              id="setupPassword"
-              class="form-control login-input"
-              placeholder="Minimal 6 karakter"
-              autocomplete="new-password"
-              minlength="6"
-              required
-            />
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="setupPasswordConfirm">Ulangi Password</label>
-            <input
-              type="password"
-              id="setupPasswordConfirm"
-              class="form-control login-input"
-              placeholder="Ketik ulang password"
-              autocomplete="new-password"
-              minlength="6"
-              required
-            />
-          </div>
-
-          <button type="submit" class="btn login-submit-btn" id="setupSubmitBtn">
-            <span>Simpan &amp; Masuk Dashboard</span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-          </button>
         </form>
 
         <div class="login-back-wrap">

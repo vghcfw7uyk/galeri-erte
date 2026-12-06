@@ -1,211 +1,35 @@
 /* ==========================================================================
    GALERI ERTE - RT 07 RW 03
-   Cloud-Synced Frontend Engine (Supabase Database + Storage + Server Auth)
+   Cloud-Synced Frontend Engine (Supabase Database + Storage)
    ========================================================================== */
 
-import { createClient } from '@supabase/supabase-js';
+import {
+  createGalleryItem,
+  deleteGalleryItem,
+  fetchGalleryItems,
+  fetchHomeMedia,
+  isSupabaseConfigured,
+  saveHomeMedia,
+  subscribeGalleryRealtime,
+  subscribeHomeMediaRealtime,
+  updateGalleryItem,
+  uploadMediaToBucket,
+} from './src/lib/supabaseClient.ts';
 
 const STORAGE_KEY = 'galeri_erte_rt07_data_v1';
 const HERO_PHOTO_KEY = 'galeri_erte_rt07_hero_photo_v1';
+const SESSION_KEY = 'galeri_erte_rt07_session';
 
-let sharedSupabaseClient = null;
-let sharedSupabaseSig = '';
-
-function getPublicSupabaseClient(publicConfig) {
-  const url = String(
-    (publicConfig && publicConfig.url) || import.meta.env.VITE_SUPABASE_URL || ''
-  ).trim();
-  const anonKey = String(
-    (publicConfig && publicConfig.anonKey) || import.meta.env.VITE_SUPABASE_ANON_KEY || ''
-  ).trim();
-  if (!url || !anonKey) return null;
-  const sig = `${url}|${anonKey}`;
-  if (sharedSupabaseClient && sharedSupabaseSig === sig) {
-    return sharedSupabaseClient;
-  }
-  sharedSupabaseClient = createClient(url, anonKey);
-  sharedSupabaseSig = sig;
-  return sharedSupabaseClient;
+function isLoggedIn() {
+  return localStorage.getItem(SESSION_KEY) === 'active';
 }
 
-async function apiFetchJson(url, options = {}) {
-  const headers = {
-    'X-Requested-With': 'XMLHttpRequest',
-    ...(options.headers || {}),
-  };
-  if (options.body && typeof options.body === 'string' && !headers['Content-Type']) {
-    headers['Content-Type'] = 'application/json';
+function setLoggedIn(active) {
+  if (active) {
+    localStorage.setItem(SESSION_KEY, 'active');
+  } else {
+    localStorage.removeItem(SESSION_KEY);
   }
-  const resp = await fetch(url, {
-    credentials: 'include',
-    cache: 'no-store',
-    ...options,
-    headers,
-  });
-  let data = null;
-  try {
-    data = await resp.json();
-  } catch {
-    data = null;
-  }
-  if (!resp.ok) {
-    const err = new Error((data && data.error) || `Permintaan gagal (${resp.status})`);
-    err.status = resp.status;
-    err.data = data;
-    throw err;
-  }
-  return data;
-}
-
-async function checkServerAuthStatus() {
-  try {
-    return await apiFetchJson('/api/auth-status');
-  } catch {
-    return { authenticated: false, setupRequired: false, envConfigured: false };
-  }
-}
-
-async function fetchCloudGallery() {
-  return apiFetchJson('/api/gallery');
-}
-
-async function fetchCloudHomeMedia() {
-  return apiFetchJson('/api/home-media');
-}
-
-function fileToBase64(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('Gagal membaca file'));
-    reader.readAsDataURL(file);
-  });
-}
-
-function compressImageToUploadPayload(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const maxW = 1440;
-        const scale = img.width > maxW ? maxW / img.width : 1;
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(img.width * scale));
-        canvas.height = Math.max(1, Math.round(img.height * scale));
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve({
-            dataUrl: String(reader.result),
-            contentType: file.type || 'image/jpeg',
-            filename: file.name || 'foto.jpg',
-          });
-          return;
-        }
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        let quality = 0.84;
-        let dataUrl = canvas.toDataURL('image/jpeg', quality);
-        if (dataUrl.length > 2600000) {
-          quality = 0.7;
-          dataUrl = canvas.toDataURL('image/jpeg', quality);
-        }
-        resolve({
-          dataUrl,
-          contentType: 'image/jpeg',
-          filename: (file.name || 'foto').replace(/\.[^.]+$/, '') + '.jpg',
-        });
-      };
-      img.onerror = () => reject(new Error('Gagal memproses gambar'));
-      img.src = String(reader.result);
-    };
-    reader.onerror = () => reject(new Error('Gagal membaca file gambar'));
-    reader.readAsDataURL(file);
-  });
-}
-
-async function uploadMediaToSupabaseStorage(file, folder = 'galeri') {
-  if (!file) throw new Error('File tidak ditemukan');
-  const isVideo = file.type.startsWith('video/');
-
-  if (isVideo) {
-    if (file.size > 30 * 1024 * 1024) {
-      throw new Error('Ukuran video maksimal 30 MB.');
-    }
-    if (file.size <= 2.5 * 1024 * 1024) {
-      const dataUrl = await fileToBase64(file);
-      return apiFetchJson('/api/gallery-upload', {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'direct',
-          folder,
-          filename: file.name || 'video.mp4',
-          contentType: file.type || 'video/mp4',
-          dataBase64: dataUrl,
-        }),
-      });
-    }
-    const signRes = await apiFetchJson('/api/gallery-upload', {
-      method: 'POST',
-      body: JSON.stringify({
-        action: 'sign',
-        folder,
-        filename: file.name || 'video.mp4',
-        contentType: file.type || 'video/mp4',
-      }),
-    });
-    const putResp = await fetch(signRes.signedUrl, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': file.type || 'video/mp4',
-      },
-      body: file,
-    });
-    if (!putResp.ok) {
-      throw new Error('Gagal mengunggah video ke Supabase Storage.');
-    }
-    return {
-      path: signRes.path,
-      publicUrl: signRes.publicUrl,
-    };
-  }
-
-  const prepared = await compressImageToUploadPayload(file);
-  if (prepared.dataUrl.length <= 3.6 * 1024 * 1024) {
-    return apiFetchJson('/api/gallery-upload', {
-      method: 'POST',
-      body: JSON.stringify({
-        action: 'direct',
-        folder,
-        filename: prepared.filename,
-        contentType: prepared.contentType,
-        dataBase64: prepared.dataUrl,
-      }),
-    });
-  }
-
-  const signRes = await apiFetchJson('/api/gallery-upload', {
-    method: 'POST',
-    body: JSON.stringify({
-      action: 'sign',
-      folder,
-      filename: prepared.filename,
-      contentType: prepared.contentType,
-    }),
-  });
-  const blobResp = await fetch(prepared.dataUrl);
-  const blob = await blobResp.blob();
-  const putResp = await fetch(signRes.signedUrl, {
-    method: 'PUT',
-    headers: { 'Content-Type': prepared.contentType },
-    body: blob,
-  });
-  if (!putResp.ok) {
-    throw new Error('Gagal mengunggah foto ke Supabase Storage.');
-  }
-  return {
-    path: signRes.path,
-    publicUrl: signRes.publicUrl,
-  };
 }
 
 function getTodayIso() {
@@ -679,11 +503,9 @@ function compressImageFile(file) {
    SHARED NAV AUTH ROUTE SYNC
    ========================================================================== */
 
-async function syncAuthNavLink() {
+function syncAuthNavLink() {
   const authLinks = document.querySelectorAll('[data-nav-auth]');
-  if (authLinks.length === 0) return;
-  const status = await checkServerAuthStatus();
-  const loggedIn = Boolean(status && status.authenticated);
+  const loggedIn = isLoggedIn();
   authLinks.forEach((link) => {
     link.setAttribute('href', loggedIn ? 'admin.html' : 'login.html');
   });
@@ -804,7 +626,7 @@ function initHomePage() {
 
   async function syncHomeMediaFromCloud() {
     try {
-      const res = await fetchCloudHomeMedia();
+      const res = await fetchHomeMedia();
       if (res && res.configured && res.home && res.home.heroPhoto) {
         const mergedHome = {
           ...data.home,
@@ -824,6 +646,9 @@ function initHomePage() {
   }
 
   void syncHomeMediaFromCloud();
+  subscribeHomeMediaRealtime('galeri-erte-home-sync', () => {
+    void syncHomeMediaFromCloud();
+  });
 
   if (!window.__erteHomeSyncBound) {
     window.__erteHomeSyncBound = true;
@@ -1478,7 +1303,7 @@ async function initGaleriPage() {
 
   async function refreshGalleryFromCloud(isInitial = false) {
     try {
-      const res = await fetchCloudGallery();
+      const res = await fetchGalleryItems();
       let nextItems;
       if (res && res.configured) {
         nextItems = Array.isArray(res.items) ? res.items : [];
@@ -1498,20 +1323,11 @@ async function initGaleriPage() {
         renderGrid();
       }
 
-      if (!realtimeAttached && res && res.publicSupabase) {
-        const sb = getPublicSupabaseClient(res.publicSupabase);
-        if (sb) {
-          realtimeAttached = true;
-          sb.channel('galeri-erte-public-sync')
-            .on(
-              'postgres_changes',
-              { event: '*', schema: 'public', table: 'gallery_items' },
-              () => {
-                void refreshGalleryFromCloud(false);
-              }
-            )
-            .subscribe();
-        }
+      if (!realtimeAttached && res && res.configured) {
+        realtimeAttached = true;
+        subscribeGalleryRealtime('galeri-erte-public-sync', () => {
+          void refreshGalleryFromCloud(false);
+        });
       }
     } catch {
       isLoadingCloud = false;
@@ -1601,105 +1417,40 @@ function initCctvPage() {
    PAGE 6: LOGIN ADMIN (login.html)
    ========================================================================== */
 
-async function initLoginPage() {
-  const form = document.getElementById('loginForm');
-  const errBox = document.getElementById('loginError');
-  const userField = document.getElementById('loginUsername');
-  const passField = document.getElementById('loginPassword');
-  const loginSubmitBtn = document.getElementById('loginSubmitBtn');
-
-  const setupForm = document.getElementById('setupForm');
-  const setupErrBox = document.getElementById('setupError');
-  const setupPassField = document.getElementById('setupPassword');
-  const setupConfirmField = document.getElementById('setupPasswordConfirm');
-  const setupSubmitBtn = document.getElementById('setupSubmitBtn');
-
-  const status = await checkServerAuthStatus();
-  if (status.authenticated) {
+function initLoginPage() {
+  if (isLoggedIn()) {
     window.location.href = 'admin.html';
     return;
   }
 
-  if (status.setupRequired && setupForm && form) {
-    form.hidden = true;
-    setupForm.hidden = false;
-  }
+  const form = document.getElementById('loginForm');
+  const errBox = document.getElementById('loginError');
+  const userField = document.getElementById('loginUsername');
+  const passField = document.getElementById('loginPassword');
 
-  if (form) {
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (errBox) errBox.style.display = 'none';
-      const u = (userField?.value || '').trim();
-      const p = passField?.value || '';
-      if (loginSubmitBtn) loginSubmitBtn.disabled = true;
+  if (!form) return;
 
-      try {
-        await apiFetchJson('/api/auth-login', {
-          method: 'POST',
-          body: JSON.stringify({ username: u, password: p }),
-        });
-        window.location.href = 'admin.html';
-      } catch (err) {
-        if (err && err.data && err.data.setupRequired && setupForm) {
-          form.hidden = true;
-          setupForm.hidden = false;
-        }
-        if (errBox) {
-          errBox.textContent = err?.message || 'Username atau password salah. Silakan coba kembali.';
-          errBox.style.display = 'block';
-        }
-      } finally {
-        if (loginSubmitBtn) loginSubmitBtn.disabled = false;
-      }
-    });
-  }
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const u = (userField?.value || '').trim();
+    const p = passField?.value || '';
 
-  if (setupForm) {
-    setupForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (setupErrBox) setupErrBox.style.display = 'none';
-      const pw = setupPassField?.value || '';
-      const confirmPw = setupConfirmField?.value || '';
-      if (pw.length < 6) {
-        if (setupErrBox) {
-          setupErrBox.textContent = 'Password minimal 6 karakter.';
-          setupErrBox.style.display = 'block';
-        }
-        return;
-      }
-      if (pw !== confirmPw) {
-        if (setupErrBox) {
-          setupErrBox.textContent = 'Konfirmasi password tidak cocok.';
-          setupErrBox.style.display = 'block';
-        }
-        return;
-      }
-      if (setupSubmitBtn) setupSubmitBtn.disabled = true;
-      try {
-        await apiFetchJson('/api/auth-setup', {
-          method: 'POST',
-          body: JSON.stringify({ password: pw }),
-        });
-        window.location.href = 'admin.html';
-      } catch (err) {
-        if (setupErrBox) {
-          setupErrBox.textContent = err?.message || 'Gagal mengaktifkan password admin.';
-          setupErrBox.style.display = 'block';
-        }
-      } finally {
-        if (setupSubmitBtn) setupSubmitBtn.disabled = false;
-      }
-    });
-  }
+    if (u === 'admin' && p === 'garuda07') {
+      setLoggedIn(true);
+      window.location.href = 'admin.html';
+    } else if (errBox) {
+      errBox.textContent = 'Username atau password salah. Silakan coba kembali.';
+      errBox.style.display = 'block';
+    }
+  });
 }
 
 /* ==========================================================================
    PAGE 7: ADMIN DASHBOARD (admin.html)
    ========================================================================== */
 
-async function initAdminPage() {
-  const status = await checkServerAuthStatus();
-  if (!status.authenticated) {
+function initAdminPage() {
+  if (!isLoggedIn()) {
     window.location.href = 'login.html';
     return;
   }
@@ -1785,12 +1536,8 @@ async function initAdminPage() {
   });
 
   if (logoutBtn) {
-    logoutBtn.addEventListener('click', async () => {
-      try {
-        await apiFetchJson('/api/auth-logout', { method: 'POST' });
-      } catch {
-        // Abaikan jika sudah logout
-      }
+    logoutBtn.addEventListener('click', () => {
+      setLoggedIn(false);
       window.location.href = 'index.html';
     });
   }
@@ -2964,7 +2711,7 @@ async function initAdminPage() {
 
   async function loadCloudBeranda() {
     try {
-      const res = await fetchCloudHomeMedia();
+      const res = await fetchHomeMedia();
       if (res && res.configured && res.home && res.home.heroPhoto) {
         data.home = {
           ...data.home,
@@ -3022,27 +2769,28 @@ async function initAdminPage() {
     heroFileInput.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
-      showToast('Mengunggah foto beranda ke cloud...');
+      showToast('Mengunggah foto beranda ke Supabase Storage...');
       try {
-        const uploaded = await uploadMediaToSupabaseStorage(file, 'beranda');
-        pendingHeroStoragePath = uploaded.path || '';
+        const previousPath = pendingHeroStoragePath;
+        const uploaded = await uploadMediaToBucket(file, 'beranda');
+        pendingHeroStoragePath = uploaded.storagePath || '';
         if (heroUrlInput) heroUrlInput.value = uploaded.publicUrl;
         data.home.heroPhoto = uploaded.publicUrl;
-        await apiFetchJson('/api/home-media', {
-          method: 'PUT',
-          body: JSON.stringify({
+        await saveHomeMedia(
+          {
             heroPhoto: uploaded.publicUrl,
             storagePath: pendingHeroStoragePath,
             heroBadgeEnabled: Boolean(heroBadgeEnabledInput?.checked),
             heroBadge: (heroBadgeInput?.value || '').trim(),
             heroTitle: (heroTitleInput?.value || '').trim() || 'LIKASAN RT 07 RW 03',
             welcomeQuote: (welcomeQuoteInput?.value || '').trim(),
-          }),
-        });
+          },
+          previousPath
+        );
         saveData(data);
-        showToast('Foto utama tersimpan permanen di cloud & tersinkronisasi.');
+        showToast('Foto utama tersimpan permanen di Supabase & tersinkronisasi.');
       } catch (err) {
-        showToast(err?.message || 'Gagal mengunggah foto beranda ke cloud.');
+        showToast(err?.message || 'Gagal mengunggah foto beranda ke Supabase.');
       } finally {
         heroFileInput.value = '';
       }
@@ -3064,23 +2812,29 @@ async function initAdminPage() {
       data.home.heroTitle = nextHeroTitle;
       data.home.welcomeQuote = nextWelcomeQuote;
 
+      if (!isSupabaseConfigured) {
+        saveData(data);
+        showToast('Pengaturan Beranda disimpan lokal; isi VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY untuk sinkronisasi cloud.');
+        return;
+      }
+
       try {
-        await apiFetchJson('/api/home-media', {
-          method: 'PUT',
-          body: JSON.stringify({
+        await saveHomeMedia(
+          {
             heroPhoto: nextHeroPhoto,
             storagePath: pendingHeroStoragePath,
             heroBadgeEnabled: nextBadgeEnabled,
             heroBadge: nextBadge,
             heroTitle: nextHeroTitle,
             welcomeQuote: nextWelcomeQuote,
-          }),
-        });
+          },
+          pendingHeroStoragePath
+        );
         saveData(data);
-        showToast('Pengaturan Beranda tersimpan permanen di cloud.');
+        showToast('Pengaturan Beranda tersimpan permanen di Supabase.');
       } catch (err) {
         saveData(data);
-        showToast(err?.message || 'Pengaturan Beranda disimpan lokal; sinkronisasi cloud belum aktif.');
+        showToast(err?.message || 'Gagal menyimpan pengaturan Beranda ke Supabase.');
       }
     });
   }
@@ -3319,7 +3073,7 @@ async function initAdminPage() {
 
   async function refreshAdminGaleriFromCloud() {
     try {
-      const res = await fetchCloudGallery();
+      const res = await fetchGalleryItems();
       cloudGalleryConfigured = Boolean(res && res.configured);
       if (cloudGalleryConfigured) {
         cloudGalleryItems = Array.isArray(res.items) ? res.items : [];
@@ -3327,31 +3081,21 @@ async function initAdminPage() {
         cloudGalleryItems = [];
         if (adminGaleriList) {
           adminGaleriList.innerHTML =
-            '<div class="empty-state">Penyimpanan cloud Supabase belum dikonfigurasi pada pengaturan environment server.</div>';
+            '<div class="empty-state">Supabase belum terhubung. Atur VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY di pengaturan environment.</div>';
           return;
         }
       }
       renderAdminGaleri();
 
-      if (!adminRealtimeAttached && res && res.publicSupabase) {
-        const sb = getPublicSupabaseClient(res.publicSupabase);
-        if (sb) {
-          adminRealtimeAttached = true;
-          sb.channel('galeri-erte-admin-sync')
-            .on(
-              'postgres_changes',
-              { event: '*', schema: 'public', table: 'gallery_items' },
-              () => {
-                void refreshAdminGaleriFromCloud();
-              }
-            )
-            .subscribe();
-        }
+      if (!adminRealtimeAttached && cloudGalleryConfigured) {
+        adminRealtimeAttached = true;
+        subscribeGalleryRealtime('galeri-erte-admin-sync', () => {
+          void refreshAdminGaleriFromCloud();
+        });
       }
-    } catch {
+    } catch (err) {
       if (adminGaleriList) {
-        adminGaleriList.innerHTML =
-          '<div class="empty-state">Gagal memuat daftar galeri dari Supabase.</div>';
+        adminGaleriList.innerHTML = `<div class="empty-state">${escapeHtml(err?.message || 'Gagal memuat daftar galeri dari Supabase.')}</div>`;
       }
     }
   }
@@ -3364,16 +3108,16 @@ async function initAdminPage() {
       const originalBtnText = galeriSubmitBtn ? galeriSubmitBtn.textContent : 'Tambah ke Galeri';
       if (galeriSubmitBtn) {
         galeriSubmitBtn.disabled = true;
-        galeriSubmitBtn.textContent = 'Mengunggah ke Cloud...';
+        galeriSubmitBtn.textContent = 'Mengunggah ke Supabase...';
       }
       try {
-        const uploaded = await uploadMediaToSupabaseStorage(file, 'galeri');
-        pendingGaleriStoragePath = uploaded.path || '';
+        const uploaded = await uploadMediaToBucket(file, 'galeri');
+        pendingGaleriStoragePath = uploaded.storagePath || '';
         if (galeriUrlInput) galeriUrlInput.value = uploaded.publicUrl;
         if (galeriTypeInput) {
           galeriTypeInput.value = file.type.startsWith('video/') ? 'video' : 'photo';
         }
-        showToast('File terunggah ke Supabase Storage. Klik simpan untuk menerbitkan.');
+        showToast('File terunggah ke bucket galeri-erte. Klik simpan untuk menerbitkan.');
       } catch (err) {
         showToast(err?.message || 'Gagal mengunggah file ke Supabase Storage.');
         galeriFileInput.value = '';
@@ -3415,7 +3159,7 @@ async function initAdminPage() {
         (existing && existing.url === urlVal ? existing.storagePath || '' : '');
 
       const payload = {
-        id: editId || undefined,
+        id: editId || '',
         type: galeriTypeInput?.value === 'video' ? 'video' : 'photo',
         title: (galeriTitleInput?.value || '').trim(),
         category: existing?.category || '',
@@ -3428,17 +3172,11 @@ async function initAdminPage() {
       if (galeriSubmitBtn) galeriSubmitBtn.disabled = true;
       try {
         if (editId) {
-          await apiFetchJson('/api/gallery', {
-            method: 'PUT',
-            body: JSON.stringify(payload),
-          });
+          await updateGalleryItem(payload, existing?.storagePath || '');
           showToast('Item galeri diperbarui & tersinkronisasi ke semua perangkat.');
         } else {
-          await apiFetchJson('/api/gallery', {
-            method: 'POST',
-            body: JSON.stringify(payload),
-          });
-          showToast('Foto/video tersimpan permanen & langsung muncul di semua perangkat.');
+          await createGalleryItem(payload);
+          showToast('Foto/video tersimpan di Supabase & langsung muncul di semua perangkat.');
         }
         resetGaleriForm();
         await refreshAdminGaleriFromCloud();
@@ -3471,17 +3209,16 @@ async function initAdminPage() {
       } else if (delBtn) {
         const id = delBtn.getAttribute('data-del-gal');
         if (!id) return;
+        const found = cloudGalleryItems.find((g) => g.id === id);
         delBtn.disabled = true;
         try {
-          await apiFetchJson(`/api/gallery?id=${encodeURIComponent(id)}`, {
-            method: 'DELETE',
-          });
-          showToast('Item galeri & file cloud dihapus permanen.');
+          await deleteGalleryItem(id, found?.storagePath || '');
+          showToast('Foto dihapus permanen dari database & Supabase Storage.');
           if (galeriEditId?.value === id) resetGaleriForm();
           await refreshAdminGaleriFromCloud();
         } catch (err) {
           delBtn.disabled = false;
-          showToast(err?.message || 'Gagal menghapus item galeri dari cloud.');
+          showToast(err?.message || 'Gagal menghapus item galeri dari Supabase.');
         }
       }
     });
@@ -3535,7 +3272,7 @@ async function initAdminPage() {
    ========================================================================== */
 
 document.addEventListener('DOMContentLoaded', () => {
-  void syncAuthNavLink();
+  syncAuthNavLink();
   const page = document.body.getAttribute('data-page');
 
   if (page === 'home') initHomePage();
@@ -3543,13 +3280,13 @@ document.addEventListener('DOMContentLoaded', () => {
   else if (page === 'jimpitan') initJimpitanPage();
   else if (page === 'galeri') void initGaleriPage();
   else if (page === 'cctv') initCctvPage();
-  else if (page === 'login') void initLoginPage();
-  else if (page === 'admin') void initAdminPage();
+  else if (page === 'login') initLoginPage();
+  else if (page === 'admin') initAdminPage();
 });
 
 window.addEventListener('pageshow', (event) => {
   if (!event.persisted) return;
-  void syncAuthNavLink();
+  syncAuthNavLink();
   const page = document.body.getAttribute('data-page');
   if (page === 'home') {
     initHomePage();
